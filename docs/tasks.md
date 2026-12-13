@@ -10,7 +10,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
 
 ---
 
-- [ ] **T1 – Build and test dependencies**
+- [x] **T1 – Build and test dependencies**
   - Branch: `feat/build-deps`
   - Touches: `gradle/libs.versions.toml`, `app/build.gradle.kts`
   - Depends on: none
