@@ -64,7 +64,7 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
         return success(rounded)
     }
 
-    // Plain decimal only (no exponent); the regex guarantees BigDecimal(text) cannot throw.
+    // Plain ASCII decimal only (no exponent, no Unicode digits); the regex guarantees BigDecimal(text) cannot throw.
     private fun parse(text: String): BigDecimal? =
         if (PLAIN_DECIMAL.matches(text)) BigDecimal(text) else null // "0." and "-0" are valid
 
@@ -73,6 +73,6 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
     private fun failure(error: CalculatorError): CalculationResult = CalculationResult.Failure(error)
 
     private companion object {
-        val PLAIN_DECIMAL = Regex("-?(?:\\d+\\.?\\d*|\\.\\d+)")
+        val PLAIN_DECIMAL = Regex("-?(?:[0-9]+\\.?[0-9]*|\\.[0-9]+)")
     }
 }

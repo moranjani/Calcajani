@@ -171,7 +171,7 @@ class CalculatorEngineTest {
     fun `two operators in a row returns InvalidExpression`() =
         assertFailure(
             CalculatorError.InvalidExpression,
-            engine.evaluate(listOf(n("1"), op(MathOperator.Add), op(MathOperator.Multiply), n("2"))),
+            engine.evaluate(listOf(n("1"), op(MathOperator.Add), op(MathOperator.Multiply), op(MathOperator.Add), n("2"))),
         )
 
     @Test
@@ -185,7 +185,7 @@ class CalculatorEngineTest {
     fun `two numbers in a row returns InvalidExpression`() =
         assertFailure(
             CalculatorError.InvalidExpression,
-            engine.evaluate(listOf(n("1"), n("2"), op(MathOperator.Add), n("3"))),
+            engine.evaluate(listOf(n("1"), n("2"), n("3"))),
         )
 
     @Test
@@ -207,6 +207,21 @@ class CalculatorEngineTest {
     @Test
     fun `negative result is rounded half up to 15 significant digits`() =
         assertSuccess("-0.123456789012346", binary("-0.1234567890123456", MathOperator.Add, "0"))
+
+    @Test
+    fun `supplementary plane digits return InvalidExpression without throwing`() {
+        // This test verifies that fancy Unicode mathematical digits (like bold 𝟏 instead of standard ASCII 1) are safely rejected as InvalidExpression
+        // instead of crashing the app with an unhandled NumberFormatException.
+        assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("\uD835\uDFD9"))))
+        assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("1\uD835\uDFD9"))))
+    }
+
+    @Test
+    fun `non-ASCII BMP digits return InvalidExpression`() {
+        // U+0663 ARABIC-INDIC DIGIT THREE: BigDecimal would parse it as 3, so only the regex blocks it.
+        assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("\u0663"))))
+        assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("1\u0663"))))
+    }
 
     @Test
     fun `exponent notation returns InvalidExpression`() =
