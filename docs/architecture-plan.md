@@ -216,7 +216,7 @@ Each transition is a pure function on the sealed type: `appendDigit`, `appendDec
 - `±` never leaves a bare `"-"` token. An empty entry starts at `"-0"`, so the display is always a valid number.
 - Pressing `±` repeatedly alternates the sign, for example `5 → -5 → 5`, and `-0 → 0 → -0` on an empty entry.
 - Negating a result changes only its sign text, so the expression line is unchanged.
-- Results carry forward as displayed (15 digits, not full precision). What you see is what gets computed (`1 ÷ 3 × 3 = 0.999999999999999`).
+- Results carry forward as displayed (15 digits, not full precision). What you see is what gets computed (`1 ÷ 3 × 3 = 1`).
 
 ---
 
