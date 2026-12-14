@@ -43,7 +43,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - Cap: at 30 tokens, a new operator, a new number or a `±` that adds a token is ignored. A digit on the current number, `⌫`, and replacing an operator still work.
     - Evaluated and Failed transitions for each key.
 
-- [ ] **T4 – UI state, actions and ViewModel**
+- [x] **T4 – UI state, actions and ViewModel**
   - Branch: `feat/calculator-viewmodel`
   - Creates: `ui/calculator/CalculatorUiState.kt` (`CalculatorUiState`, `CalculatorAction`, `CalculatorInput.toUiState()`), `ui/calculator/CalculatorViewModel.kt`
   - Depends on: T1, T3
