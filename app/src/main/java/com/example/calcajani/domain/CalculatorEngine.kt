@@ -37,7 +37,8 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
         operators.forEachIndexed { i, op ->
             val rhs = numbers[i + 1]
             when (op) {
-                MathOperator.Multiply -> terms[terms.lastIndex] = terms.last().multiply(rhs, mathContext)
+                // Exact: at most 15 operands of <=16 digits, so products stay a few hundred digits.
+                MathOperator.Multiply -> terms[terms.lastIndex] = terms.last().multiply(rhs)
                 MathOperator.Divide -> {
                     if (rhs.signum() == 0) return failure(CalculatorError.DivisionByZero)
                     terms[terms.lastIndex] = terms.last().divide(rhs, mathContext)

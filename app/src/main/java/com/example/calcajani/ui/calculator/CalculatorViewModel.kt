@@ -18,8 +18,9 @@ class CalculatorViewModel(
     /** Single source of truth; the UI state is derived from it, never stored separately. */
     private val input = MutableStateFlow<CalculatorInput>(CalculatorInput.Editing())
 
-    // Eagerly: the upstream is a cheap in-memory map over a MutableStateFlow, and keeping it hot
-    // makes uiState.value current even with no collector (the unit tests read it directly).
+    // Published asynchronously: the input flow is mapped and shared on viewModelScope, so a read of
+    // uiState.value straight after onAction may still show the previous state. Compose collects the
+    // flow and is unaffected. Eagerly keeps the cheap in-memory map hot with no collector.
     val uiState: StateFlow<CalculatorUiState> = input
         .map { it.toUiState() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, input.value.toUiState())

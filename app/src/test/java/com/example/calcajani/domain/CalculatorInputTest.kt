@@ -272,7 +272,7 @@ class CalculatorInputTest {
 
     // region Token cap
 
-    /** Builds a keypad-reachable state ending in a number by key transitions. Use odd [tokenCount] only. */
+    /** Builds a keypad-reachable state ending in an operand by key transitions. Use odd [tokenCount] only. */
     private fun keypadExpression(tokenCount: Int): CalculatorInput {
         var input = empty().type("1")
         while ((input as CalculatorInput.Editing).tokens.size < tokenCount) {
@@ -308,7 +308,7 @@ class CalculatorInputTest {
     }
 
     @Test
-    fun `operator is ignored on a hand-built 30-token state ending in a number`() {
+    fun `operator is ignored on a hand-built 30-token state ending in an operand`() {
         // The keypad cannot produce this state; the guard is defensive.
         val atCap = CalculatorInput.Editing(alternating(29) + Operand("1"))
         assertEquals(30, atCap.tokens.size)
@@ -329,7 +329,7 @@ class CalculatorInputTest {
     }
 
     // The "current number at 30 tokens" tests use hand-built states:
-    // the keypad cannot reach 30 tokens ending in an Operand.
+    // the keypad cannot reach 30 tokens ending in an operand.
 
     @Test
     fun `digit on current number still works at 30 tokens`() {

@@ -262,4 +262,21 @@ class CalculatorEngineTest {
 
         assertSuccess("1", engine.evaluate(expression))
     }
+
+    @Test
+    fun `products are exact so literal cubes cancel to zero`() {
+        val m = MathOperator.Multiply
+        val nMinusOne = "99999999999999"
+        val big = "100000000000000"
+        val coefficient = "300000000000000"
+        val expression = listOf(
+            n(nMinusOne), op(m), n(nMinusOne), op(m), n(nMinusOne),
+            op(MathOperator.Add), n("1"),
+            op(MathOperator.Subtract), n(big), op(m), n(big), op(m), n(big),
+            op(MathOperator.Add), n(coefficient), op(m), n(big),
+            op(MathOperator.Subtract), n(coefficient),
+        )
+
+        assertSuccess("0", engine.evaluate(expression))
+    }
 }
