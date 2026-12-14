@@ -1,0 +1,574 @@
+USER:
+/clear
+
+USER:
+Please update .claude/commands/run-task.md so that the android-dev -> android-qa -> android-reviewer steps run in an automated quality loop (up to a maximum of 3 iterations) until zero findings remain—including CRITICAL, MAJOR, MINOR, and NIT issues—before wrapping up and reporting back to me.
+Specifically, update the workflow in .claude/commands/run-task.md to enforce:
+1. Git Setup: Verify we are on calcajani-dev and create the feature branch specified in docs/tasks.md.
+2. Develop (android-dev): Implement the production code for $ARGUMENTS (referencing docs/references/pastel-ui-reference.md ONLY for UI tasks).
+3. Quality Loop (Max 3 Iterations):
+    • Run android-qa to write/update unit tests and verify ./gradlew testDebugUnitTest passes 100%.
+    • Run android-reviewer for a strict read-only audit against our skills and anti-patterns (reporting CRITICAL, MAJOR, MINOR, and NIT findings).
+    • If any findings exist (CRITICAL, MAJOR, MINOR, or NIT) AND we are below 3 iterations: pass all findings back to android-dev to fix, then re-run android-qa and android-reviewer.
+    • Stop the loop once android-reviewer reports zero findings OR after 3 iterations (noting any remaining items in the final report).
+4. Wrap Up & Report: Update the task status in docs/tasks.md, stage & commit all changes on the feature branch with a clear conventional commit message, and report back to me with a summary of iterations and changes.
+After updating .claude/commands/run-task.md, commit it directly to calcajani-dev with message chore: add 3-iteration full-review loop to run-task command.
+
+TOOL:
+Command: git status --short; git branch --show-current; ls -la .claude .claude/commands; cat .claude/commands/run-task.md; cat docs/tasks.md | head -200
+Output (relevant): branch calcajani-dev, working tree clean. run-task.md contained the original 5-step pipeline (branch, dev, qa, review with a CRITICAL/MAJOR-only fix loop, commit). docs/tasks.md contains tasks T1 to T8; T1 to T3 are marked [x], T4 onward are [ ]. The docs/tasks.md header says "One task = one PR = one branch off main."
+[output abridged; full task list and plan sections not reproduced]
+
+TOOL:
+Command: git ls-files .claude docs; grep -rn -i -E "critical|major|minor|nit" .claude/skills .claude/agents; sed -n 60,120p .claude/skills/android-review-qa/SKILL.md; cat .claude/commands/log-task.md; git log --oneline -5 -- .claude/commands/run-task.md
+Output (relevant): android-reviewer.md and android-review-qa/SKILL.md define only [CRITICAL], [MAJOR] and [MINOR]. There is no NIT level. Commit 9e5c23b "chore: add run-task and log-task custom commands" is the last change to run-task.md.
+[output abridged]
+
+TOOL:
+Command: Read .claude/commands/run-task.md, then Write .claude/commands/run-task.md (full rewrite).
+Output: The file was updated successfully. The new workflow has: git setup, android-dev implementation, a quality loop of up to 3 iterations (android-qa with testDebugUnitTest and assembleDebug, android-reviewer with four severities CRITICAL/MAJOR/MINOR/NIT, and decide: zero findings stops the loop, otherwise send findings to android-dev for iterations 1 and 2 and stop at iteration 3), wrap-up with the checkbox update and commit, and a final report.
+
+TOOL:
+Command: git branch --show-current; git status --short; git diff --stat; head -5 .claude/commands/run-task.md
+Output: branch calcajani-dev. Only .claude/commands/run-task.md is modified: 44 insertions, 20 deletions.
+
+TOOL:
+Command: git add .claude/commands/run-task.md && git commit -q -m "chore: add 3-iteration full-review loop to run-task command" with Co-Authored-By trailer -- .claude/commands/run-task.md; git log -1 --format='%H%n%s%n%n%b'; git status --short
+Output: 6ac70c26b69bd3870c7980b7a4bbe0d91fbd747a, subject "chore: add 3-iteration full-review loop to run-task command", trailer Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>. Tree clean.
+
+CLAUDE:
+I updated `.claude/commands/run-task.md` and committed it to `calcajani-dev` as `6ac70c2`, with the message you specified. The working tree is clean. I did not run `/run-task` on a task, so the new loop has not been exercised end to end.
+
+**What changed in the command**
+- **Git setup:** confirms `calcajani-dev` (switches if needed), requires a clean tree, and creates the task's branch. It stops rather than reusing an existing branch.
+- **Quality loop, max 3 iterations:** each iteration runs android-qa (tests and `assembleDebug` must pass), then android-reviewer, then either stops at zero findings or sends all findings to android-dev. Iteration 3 never sends fixes, so no fix goes unreviewed.
+- **Reviewer scope:** every iteration re-audits the whole change set, not just the previous findings. New files are included, since `git diff` alone would miss them.
+- **Wrap-up:** marks the task `[x]` only if no CRITICAL or MAJOR finding remains, because CLAUDE.md requires those to be fixed before a task is concluded. It stages only task files and `docs/tasks.md`, and commits with the Co-Authored-By trailer that the repo's other commits use.
+- **Final report:** lists findings per iteration per severity, the fixes, and anything still open.
+
+**Choices I made that you may want to change**
+- **NIT is defined in the command only.** The reviewer agent and review skill define just CRITICAL, MAJOR and MINOR. I left those files alone because you asked only for the command change. If you want NIT in the agent and skill too, I can add it.
+- **Red builds are capped.** If tests or `assembleDebug` fail, I allowed 2 fix attempts per iteration, then the loop stops and nothing is committed.
+- **Remaining MINOR or NIT items don't block the commit.** They are reported, and the task can still be marked done.
+
+**Inconsistency I did not change:** the header of `docs/tasks.md` says each task branches off `main`, but the command branches from `calcajani-dev` as you asked. Say if you want the header updated to match.
+
+USER:
+run the task T4
+
+TOOL:
+Skill: run-task, args "T4"
+Output: Launching skill: run-task
+
+USER:
+You are the orchestrator for task **T4**. Follow CLAUDE.md's multi-agent workflow.
+
+## Context budget (read only this)
+
+1. Read `CLAUDE.md`.
+2. From `docs/tasks.md`, read ONLY the section for task `T4`: from its `- [ ] **T4 – …**` (or `[x]`) line down to the next task line. Do not read other tasks.
+3. From `docs/architecture-plan.md`, read ONLY the section(s) the task section references (for example `§3.4`) or that cover the files it touches. Do not read the whole plan.
+4. Do not read `docs/references/pastel-ui-reference.md` yet (see step 2).
+
+If `T4` is empty or no matching task exists in `docs/tasks.md`, stop and report that instead of guessing.
+
+## Workflow
+
+### 1. Git setup
+- Run `git branch --show-current`. If it is not `calcajani-dev`, run `git switch calcajani-dev`. If that fails, stop and report.
+- Make sure the working tree is clean (`git status --short` prints nothing). If it has unrelated changes, stop and ask.
+- Create the feature branch from `calcajani-dev`: `git switch -c <branch>`, where `<branch>` is the exact `Branch:` value in the task section (for example `feat/calculator-domain`). Do not rename it.
+- If the branch already exists (`git show-ref --verify refs/heads/<branch>` succeeds), stop and ask instead of reusing it.
+
+### 2. Develop with `android-dev`
+- Delegate to the `android-dev` agent. It must follow `.claude/skills/android-architecture/SKILL.md` and, for UI work, `.claude/skills/android-compose-ui/SKILL.md`.
+- Pass it the task section and the plan sections you read. Do not paste whole files.
+- Only if the task is a UI task (its `Touches`/`Creates` list includes Compose screens or UI components), also tell it to reference `docs/references/pastel-ui-reference.md`. For non-UI tasks, do not open that file.
+- Keep to the task's `Touches`/`Creates` list. Anything outside it is out of scope.
+
+### 3. Quality loop (maximum 3 iterations)
+Start at iteration 1. Each iteration runs 3a, 3b and 3c in order. Keep a record of every iteration's findings for the final report.
+
+**3a. Test with `android-qa`**
+- Delegate to `android-qa` to write or update the unit tests in the task's `Tests:` section. It must follow `.claude/skills/android-review-qa/SKILL.md`.
+- From iteration 2 on, also give it the findings that `android-dev` just fixed, so it can add tests for any behaviour they changed.
+- Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`. Both must pass: zero failing and zero erroring tests, and a successful build.
+- If either fails, send the failure output to `android-dev` (production code) or `android-qa` (test code), then rerun. Make at most 2 such fix attempts per iteration. If it is still red after that, stop the loop and go to step 4 with the failure recorded. Do not send red code to review.
+
+**3b. Review with `android-reviewer`**
+- Delegate a strict, read-only audit to `android-reviewer`. It must audit against `.claude/skills/android-review-qa/SKILL.md`, `.claude/skills/android-architecture/SKILL.md`, `.claude/skills/android-compose-ui/SKILL.md` and the anti-patterns list in the review-qa skill.
+- Give it the change set, not your conclusions:
+  - `git diff calcajani-dev` for tracked changes.
+  - The output of `git ls-files --others --exclude-standard` for new files. It must read these in full.
+- Every iteration it re-audits the whole change set, not only the previous findings. This catches fixes that break something else.
+- It must report every finding at one of four severities:
+  - **CRITICAL**: crashes, data loss, `Double` or `Float` used for math, Android imports in `domain/`, `collectAsState()`, unhandled exceptions.
+  - **MAJOR**: missing unit tests for edge cases, a `ViewModel` passed to child Composables, missing `Scaffold` insets, hard-coded colours that break dark mode.
+  - **MINOR**: naming, redundant modifiers, missing `@Preview`, formatting polish.
+  - **NIT**: purely cosmetic and below MINOR, such as typos in comments or KDoc, import order, blank lines, trailing whitespace.
+  The review skill and the reviewer agent define only the first three levels. NIT is added here. Each finding must cite a file and line.
+- Tell it to run only read-only commands (`git diff`, `git show`, `git ls-files`, `grep`, reading files). It must not edit files or run Gradle.
+- It ends its report with the count per severity and a total.
+
+**3c. Decide**
+- If the total is zero, stop the loop and go to step 4.
+- If the total is above zero and this is iteration 1 or 2: send every finding of every severity to `android-dev`, with its file and line. It fixes all of them within the task's `Touches`/`Creates` list. If a fix needs a file outside that list, it reports the finding instead of editing that file. If it judges a finding wrong, it explains why in writing and leaves that code alone; the finding stays open. Then increase the iteration number by one and return to 3a.
+- If the total is above zero and this is iteration 3: stop the loop. Do not send fixes that would never be reviewed. Record every remaining finding for the final report.
+
+### 4. Wrap up and commit
+- If the last test or build run in 3a was red, do not commit. Report and stop.
+- Update `docs/tasks.md`: change the task's checkbox from `- [ ]` to `- [x]`, but only if no CRITICAL or MAJOR finding remains. CLAUDE.md requires CRITICAL and MAJOR findings to be fixed before a task is concluded. If one remains, leave `- [ ]`. Change nothing else in that file.
+- Run `git status --short`. Every changed file must belong to the task: its `Touches`/`Creates` files, its test files, or `docs/tasks.md`. If any other file appears, stop and ask instead of staging it. Otherwise stage everything with `git add -A`.
+- Commit on the feature branch with a Conventional Commit message that names the task, for example `feat(domain): add CalculatorEngine (T2)`. End the message with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`, as the other commits in this repo do.
+- Do not push and do not open a PR unless asked.
+
+## Final report
+Report, in this order:
+- Branch name and commit hash. If nothing was committed, say so and say why.
+- Result of `testDebugUnitTest` and `assembleDebug`, with the test counts.
+- Quality loop: the number of iterations run (out of 3), and for each iteration the count of CRITICAL, MAJOR, MINOR and NIT findings.
+- Fixes made, grouped by iteration. List every CRITICAL and MAJOR fix in full.
+- Findings still open at the end, all severities, with file and line. If the loop stopped at 3 iterations or on a red build, say so plainly.
+- Task status in `docs/tasks.md`, and why it is or is not marked done.
+- Anything skipped or blocked, stated plainly.
+
+TOOL:
+Command: git branch --show-current; git status --short; git show-ref --verify refs/heads/feat/calculator-viewmodel; awk extract of the T4 section from docs/tasks.md; grep -n '^#' docs/architecture-plan.md
+Output: branch calcajani-dev, tree clean, feat/calculator-viewmodel does not exist. T4 section: Branch feat/calculator-viewmodel; Creates ui/calculator/CalculatorUiState.kt and ui/calculator/CalculatorViewModel.kt; Depends on T1, T3; the acceptance criteria and test list as in tasks.md.
+[plan heading list abridged]
+
+TOOL:
+Command: git switch -c feat/calculator-viewmodel; sed -n of plan §3.4 (lines 188-222), §4.1–4.2 (lines 223-265) and §6 (lines 320-337)
+Output: Switched to a new branch 'feat/calculator-viewmodel'. Plan sections read.
+[plan section text abridged]
+
+TOOL:
+Command: find app/src -name '*.kt'; ls app/src/main/java/com/example/calcajani/ui; grep turbine/coroutines/lifecycle in gradle/libs.versions.toml and app/build.gradle.kts
+Output: domain/CalculatorEngine.kt, CalculatorInput.kt, CalculatorTypes.kt, DisplayFormatter.kt exist. ui/ contains only theme/. Turbine 1.2.1 and coroutines-test 1.10.2 are declared as test dependencies.
+
+TOOL:
+Agent (android-dev): implement T4 from the task section and plan sections §3.4, §4.1, §4.2 and §6, with instructions to create ui/calculator/CalculatorUiState.kt and ui/calculator/CalculatorViewModel.kt, not to write tests, not to run git state-changing commands, and not to open the pastel reference because T4 is not a UI task.
+
+CLAUDE:
+I've handed the implementation to `android-dev`, which is running in the background. Its result hasn't arrived yet. When it reports back I'll run android-qa and then android-reviewer, and I'll report the loop results when it finishes.
+
+AGENT android-dev:
+T4 is implemented and `./gradlew assembleDebug` passes (BUILD SUCCESSFUL). I added no tests and ran no git commands.
+
+Files created (both under /Users/moran/Dev/Android/Calcajani/app/src/main/java/com/example/calcajani/ui/calculator/)
+
+CalculatorUiState.kt
+- data class CalculatorUiState(expression: String = "", displayValue: String = "0", error: CalculatorError? = null)
+- sealed interface CalculatorAction:
+  - data class Digit(val value: Char)
+  - data class Operator(val operator: MathOperator)
+  - data object Decimal, Negate, Equals, Delete and Clear
+- fun CalculatorInput.toUiState(): CalculatorUiState, a pure mapper:
+  - Editing: tokens joined with spaces, using MathOperator.symbol for operators. displayValue is the last Number token, else "0".
+  - Evaluated: "<expr> =", with displayValue = result.
+  - Failed: "<expr> =", displayValue is the last Number token of the expression, and error is passed through.
+- Number tokens are shown as stored, so a negative number keeps the ASCII `-`, e.g. "-5 + 3".
+
+CalculatorViewModel.kt
+- class CalculatorViewModel(engine: CalculatorEngine = CalculatorEngine()) : ViewModel()
+- val uiState: StateFlow<CalculatorUiState>, built from a private MutableStateFlow through asStateFlow().
+- fun onAction(action: CalculatorAction)
+- private var input: CalculatorInput = CalculatorInput.Editing()
+- There is no init, Channel, LiveData, dispatcher or coroutine.
+
+Wiring
+- onAction does input = when (action) { ... } and then _uiState.update { input.toUiState() }. The mapping is:
+  - Operator to appendOperator
+  - Decimal to appendDecimal
+  - Negate to negate
+  - Delete to delete
+  - Clear to clear
+- Equals calls input.evaluate(engine). evaluate already runs the engine and formats the result with DisplayFormatter.format internally, so the ViewModel does no formatting itself.
+- A Digit with a char outside '0'..'9' hits return before any transition or state update. input and _uiState stay untouched.
+
+Deviation from the plan
+- The plan's constructor has formatter: DisplayFormatter = DisplayFormatter(). In the real code DisplayFormatter is an object, so DisplayFormatter() doesn't compile. CalculatorInput.evaluate also calls DisplayFormatter.format directly and takes only an engine.
+- I dropped the formatter parameter and kept only engine. Keeping it would have been an unused, non-compiling parameter.
+- Plan §4.2 should be updated to match.
+
+Judgement call
+- For Failed, the task only says displayValue is the last Number token, else "0". I applied that to the failed expression's tokens. The UI shows the error message instead of the value when error is set.
+
+TOOL:
+Command: git status --short; wc -l on ui/calculator/*.kt; grep for Double|Float|toDouble|android.|androidx.|init {|Channel|LiveData|Dispatchers in ui/calculator
+Output: untracked directory app/src/main/java/com/example/calcajani/ui/calculator/ (CalculatorUiState.kt 49 lines, CalculatorViewModel.kt 35 lines). The only grep match is the expected import androidx.lifecycle.ViewModel in CalculatorViewModel.kt, which is in the UI layer and not in domain/.
+
+CLAUDE:
+The android-dev report is in and matches the task. One deviation needs recording: DisplayFormatter is an object in the real code, so the plan's formatter constructor parameter could not compile, and android-dev kept only engine. Next I'll confirm the new files on disk before the QA step.
+
+TOOL:
+Agent (android-qa): write the T4 unit tests (CalculatorUiStateMapperTest and CalculatorViewModelTest) and run ./gradlew testDebugUnitTest and ./gradlew assembleDebug. Production code must not be edited.
+
+CLAUDE:
+android-qa is writing the T4 tests and running the gates in the background. I'll wait for its report before starting the review.
+
+AGENT android-qa:
+Both T4 test files are written. testDebugUnitTest passes with 178 tests and 0 failures, and assembleDebug succeeds. I found no production bugs and did not touch app/src/main.
+
+Test files
+- app/src/test/java/com/example/calcajani/ui/calculator/CalculatorUiStateMapperTest.kt has 13 tests (plain JUnit4).
+- app/src/test/java/com/example/calcajani/ui/calculator/CalculatorViewModelTest.kt has 42 tests (runTest plus Turbine, CalculatorViewModel() with the default engine).
+
+testDebugUnitTest: 178 tests in total, 0 failures, 0 errors, 0 skipped. I read the counts from the JUnit XML results, which include the existing domain tests, not from the Gradle console. The console output only shows BUILD SUCCESSFUL, and I did not run assembleDebug on its own. The final run was a single combined testDebugUnitTest assembleDebug invocation and it was BUILD SUCCESSFUL.
+
+My first run had one failure, in my own test. It used sealedSubclasses, which needs kotlin-reflect, so I replaced it with an explicit list of the three CalculatorError objects. That was a test bug, not a production one.
+
+Coverage
+- The mapper tests cover everything you listed: Unicode operator symbols, the " =" suffix for Evaluated and Failed, the "0" display fallback, and error passthrough (Failed sets it, Editing and Evaluated give null).
+- The ViewModel tests cover B1–B6, leading zeros, decimal edge cases, operator replacement and 2 + 3 × 4 = 14.
+- They also cover Clear, 5 ÷ 0 followed by a digit, 2 + 3 = + 1 = 6, the ± alternation cases and ± on a result.
+- Ignored inputs are asserted with expectNoEvents() or uiState.value, never awaitItem().
+
+Not covered as specified
+- The brief says "a new operator at 30 tokens is ignored". Through the ViewModel this can't be reached. Tokens always alternate number and operator, starting with a number, so a 30-token expression always ends in an operator. Pressing another operator then replaces the trailing one instead of hitting the cap guard in appendOperator. That guard (tokens.size >= MAX_TOKENS with a trailing Number) is dead code from the ViewModel. I wrote tests for what is observable: the operator replaces without growing past 30 tokens, a digit and a decimal at 30 tokens are ignored, and ⌫ followed by a digit on the current number works. There is also a test that the 30th token is accepted at 29 tokens.
+- I did not test overflow or the 15-digit cap through the ViewModel, since the domain tests cover them.
+
+TOOL:
+Command: ./gradlew testDebugUnitTest --console=plain; ./gradlew assembleDebug --console=plain; then total the JUnit XML results in app/build/test-results/testDebugUnitTest/
+Output: testDebugUnitTest exit=0, assembleDebug exit=0. BUILD SUCCESSFUL for both. JUnit totals: tests=178 failures=0 errors=0 skipped=0. Gradle showed testDebugUnitTest and assembleDebug as UP-TO-DATE, so the results are from the run android-qa just completed on unchanged sources.
+
+TOOL:
+Command: grep -c UP-TO-DATE on the test log; git ls-files --others --exclude-standard; git diff --stat calcajani-dev
+Output: four untracked files (CalculatorUiState.kt, CalculatorViewModel.kt, CalculatorUiStateMapperTest.kt, CalculatorViewModelTest.kt). No tracked diff.
+
+TOOL:
+Agent (android-reviewer): read-only audit of the T4 change set against the review-qa skill, the architecture and Compose skills, the T4 acceptance criteria, and the plan. Severities CRITICAL, MAJOR, MINOR and NIT. No edits, no Gradle.
+
+AGENT android-reviewer:
+T4 code review: UI state, actions and ViewModel (branch feat/calculator-viewmodel, uncommitted)
+
+Verdict: changes required. There is one MAJOR finding, a missing edge-case test, and CLAUDE.md says MAJOR findings must be fixed before the PR. The production code is clean. After that one test is added, the change can be approved.
+
+I read all four new files in full, plus the domain files they call (CalculatorInput.kt, CalculatorTypes.kt, DisplayFormatter.kt, CalculatorEngine.kt). git diff calcajani-dev is empty. I did not run Gradle. Test result XMLs already in app/build/test-results/testDebugUnitTest/, timestamped 15:55 today, show CalculatorViewModelTest with 42 tests and CalculatorUiStateMapperTest with 13 tests, all passing.
+
+1. Findings
+
+CRITICAL: none.
+- No Double or Float.
+- No Android imports in domain/.
+- No collectAsState().
+- No exception can escape: Digit rejects non-digits, and the engine catches ArithmeticException and returns typed errors.
+
+MAJOR (1)
+- [MAJOR] /Users/moran/Dev/Android/Calcajani/app/src/test/java/com/example/calcajani/ui/calculator/CalculatorViewModelTest.kt:366-420 (B6 region)
+  - Defect: Plan §4.1 (line 245) says the error stays until the next digit, ., ⌫ or C. The tests cover digit (l.382), . (l.410) and C (l.342), but nothing tests Delete while an error is shown. CalculatorInputTest also has no failed().delete() case; it covers only evaluated("2").delete() at l.198. So the path from Failed back to Editing() through ⌫ (CalculatorInput.kt:86) is untested anywhere.
+  - Fix: Add a test such as `delete after an error clears it and returns to empty editing`. It should evaluate 5 ÷ 0 =, press Delete, and assert CalculatorUiState().
+
+MINOR: none.
+
+NIT (2)
+- [NIT] CalculatorViewModelTest.kt:26, 38, 108, 154, 283, 366, 422, 502
+  - Defect: Every // region … marker is missing its // endregion. The IDE can't fold these sections, and the style doesn't match CalculatorInputTest.kt, which closes its regions (e.g. l.387, l.421).
+  - Fix: Add // endregion before each new region, or turn them into plain section comments.
+- [NIT] CalculatorUiStateMapperTest.kt:127
+  - Defect: assertEquals(" =", state.expression) locks in the leading-space output of "${expression.toText()} =" (CalculatorUiState.kt:35) for an empty Failed. That state can't happen, because evaluate needs at least 2 tokens. If anyone later trims this output, the test breaks for no real reason.
+  - Fix: Drop the expression assertion and keep the "0" fallback and error assertions. Or have the mapper return "" when the expression is empty.
+
+Known deviation (no formatter: DisplayFormatter parameter): not a defect. DisplayFormatter is an object (DisplayFormatter.kt:7), so you can't construct or swap it. The domain's CalculatorInput.evaluate(engine) already calls DisplayFormatter.format (CalculatorInput.kt:94). The plan's intent, "Equals runs engine + formatter", still holds, with the engine still injectable and the formatter unchanged. The only follow-up is to update the §4.2 snippet in docs/architecture-plan.md (line 251) so it matches the code.
+
+Things I checked and found clean:
+- The ViewModel's own '0'..'9' guard (CalculatorViewModel.kt:23) repeats the domain guard (CalculatorInput.kt:27). That is harmless and makes the criterion explicit.
+- _uiState.update { input.toUiState() } ignores the previous value. This is correct, because input is the single source of truth.
+- StateFlow drops equal states, so ignored inputs emit nothing. The expectNoEvents() tests rely on this correctly.
+
+2. Acceptance criteria
+- CalculatorAction has Digit, Operator, Decimal, Negate, Equals, Delete and Clear: PASS (CalculatorUiState.kt:14-23, all seven present, and there is no ConsumeError).
+- CalculatorUiState has expression, displayValue, error and no active-operator field: PASS (CalculatorUiState.kt:8-12).
+- input private var; private _uiState with update {} + asStateFlow(): PASS (CalculatorViewModel.kt:15, 17-18, 33).
+- Single onAction entry point: PASS (CalculatorViewModel.kt:20 is the only public method).
+- No init {}, Channel, LiveData or dispatchers: PASS (none appear anywhere in the change set).
+- Non-digit Char in Digit is ignored: PASS (CalculatorViewModel.kt:23 returns early without updating; tested at l.76 and l.94).
+- Mapper test: Unicode symbols, " =" suffix, "0" fallback, error passthrough: PASS (l.15, l.78/98, l.57/64/121, and l.98/132).
+- VM test: runTest + Turbine, no MainDispatcherRule: PASS (Turbine test {} inside runTest, and no rule or testutil usage).
+- VM test covers review-qa B1–B6: PASS (with gap). B1–B6 are all covered as the skill words them. The ⌫-clears-error case from plan §4.1 is missing (the MAJOR finding above).
+- Ignored inputs asserted with uiState.value / expectNoEvents(), not awaitItem(): PASS (e.g. l.88, 138, 313, 405 use expectNoEvents(); l.104, 252, 499, 522, 533 compare uiState.value).
+- Plan §6 extra cases (± alternation, ± on result, 30-token cap, = on trailing operator): PASS (l.425/437, l.462/476, l.515-574, l.256).
+
+3. Final counts
+CRITICAL 0, MAJOR 1, MINOR 0, NIT 2, TOTAL 3
+
+Files reviewed:
+- app/src/main/java/com/example/calcajani/ui/calculator/CalculatorUiState.kt
+- app/src/main/java/com/example/calcajani/ui/calculator/CalculatorViewModel.kt
+- app/src/test/java/com/example/calcajani/ui/calculator/CalculatorUiStateMapperTest.kt
+- app/src/test/java/com/example/calcajani/ui/calculator/CalculatorViewModelTest.kt
+
+CLAUDE:
+The reviewer's iteration 1 report is in: no CRITICAL findings, one MAJOR (a missing test for ⌫ clearing an error), and two NITs. Total 3. The loop rule sends every finding to android-dev, so I'm briefing it to fix all three. They are test-side changes in the two T4 test files, which the wrap-up step allows.
+
+TOOL:
+Agent (android-dev): fix the three iteration 1 findings in the T4 test files only: add the Delete-after-error test (MAJOR), add the // endregion markers (NIT), and remove the unreachable " =" assertion for an empty Failed (NIT). No production code changes and no Gradle.
+
+CLAUDE:
+The review findings are with android-dev, which is applying the three test-side fixes. When it reports back I'll rerun android-qa for iteration 2, then the reviewer on the whole change set.
+
+AGENT android-dev:
+All three findings are fixed. I edited only the two test files, changed no production code, and ran no Gradle or git state-changing commands. I checked the result by reading the edited regions.
+
+1. [MAJOR] Fixed. I added the new test to the B6 region in app/src/test/java/com/example/calcajani/ui/calculator/CalculatorViewModelTest.kt at line 433 (the last test in that region, before // endregion at line 445). It types 5, presses ÷, types 0, presses Equals, sends CalculatorAction.Delete, then asserts CalculatorUiState() == viewModel.state. It follows the style of the other B6 tests. The exact name is `delete after an error clears it and returns to empty editing`.
+
+2. [NIT] Fixed. All 8 regions in CalculatorViewModelTest.kt now close with // endregion, using the blank line, // endregion, blank line style from CalculatorInputTest.kt. A grep shows 8 region and 8 endregion markers, each pair in order and none nested:
+   B1 opens at 26, endregion at 38
+   B2 opens at 40, endregion at 110
+   B3 opens at 112, endregion at 158
+   B4 opens at 160, endregion at 289
+   B5 opens at 291, endregion at 374
+   B6 opens at 376, endregion at 445
+   negate opens at 447, endregion at 527
+   30-token cap opens at 529, endregion at 603
+
+3. [NIT] Fixed. In app/src/test/java/com/example/calcajani/ui/calculator/CalculatorUiStateMapperTest.kt I removed assertEquals(" =", state.expression) from the test `failed with no number token falls back to display 0` (around line 127). The "0" display assertion and the error assertion remain, and state is still used. No imports became unused in either file.
+
+Nothing is left unfixed.
+
+TOOL:
+Agent (android-qa): iteration 2. Verify the new Delete-after-error test and the region markers, run ./gradlew testDebugUnitTest and ./gradlew assembleDebug from a fresh run, and report counts from the JUnit XML. No production code edits.
+
+AGENT android-qa:
+Iteration 2 passes. No test was wrong or weak enough to change, and I edited no files.
+
+Test counts
+- CalculatorViewModelTest.kt has 43 tests.
+- CalculatorUiStateMapperTest.kt has 13 tests.
+- The two T4 files total 56.
+- All six suites together total 179 tests.
+
+testDebugUnitTest
+- The run was fresh. I used --rerun-tasks, and compileDebugUnitTestKotlin and testDebugUnitTest both executed.
+- The XML files were written at 15:58, the same minute as the run.
+- Totals from the XML: 179 tests, 0 failures, 0 errors, 0 skipped.
+- Per suite: CalculatorEngineTest 43, CalculatorInputTest 65, DisplayFormatterTest 14, CalculatorViewModelTest 43, CalculatorUiStateMapperTest 13, ExampleUnitTest 1.
+
+assembleDebug
+- It succeeded. The tasks were up to date because the earlier --rerun-tasks run had already compiled the main sources.
+
+New Delete-after-error test (CalculatorViewModelTest.kt:433)
+- Yes, it would fail without the fix.
+- CalculatorInput.delete() returns Editing() for Failed, so the state becomes CalculatorUiState(). If Failed returned this, the state would keep error = DivisionByZero and the expression 5 ÷ 0 =, and the assertEquals would fail.
+- The expectation matches plan §4.1 (architecture-plan.md line 245: the error stays until the next digit, ., ⌫ or C). It also matches the ⌫ row in the plan's transition table (line 210: Failed resets to Editing()).
+
+Static checks
+- Regions: CalculatorViewModelTest.kt has 8 // region markers and 8 // endregion markers, correctly paired.
+- Compile: both files compile (confirmed by the run). Braces balance and no imports are unused.
+- Mapper test: it still covers the "0" fallback (failed with no number token falls back to display 0, lines 120-128, which asserts display 0 and the error). It also covers error passthrough, in the DivisionByZero test and in the test that loops over all three error types.
+
+Weak spots, all minor
+- CalculatorViewModelTest.kt:96-108 (non digit char does not leave the evaluated state) pins a design decision: a non-digit char is ignored in the ViewModel, so an Evaluated state stays put. This is fine.
+- The "negate is ignored in the error state" and "operator is ignored while in the error state" tests assert the state is unchanged, but the operator test uses Turbine's expectNoEvents. Because the StateFlow is conflated and compares by equality, an unchanged state emits nothing, so those tests check the right thing.
+
+TOOL:
+Command: python3 total of app/build/test-results/testDebugUnitTest/*.xml; ls timestamps of Calculator XML results; grep for the new test name and region markers; find test sources newer than results
+Output: tests=179 failures=0 errors=0 skipped=0. Results written 15:58:02. The new test is present at line 433. Region markers: 8 and 8. No test source is newer than the results.
+
+TOOL:
+Agent (android-reviewer): iteration 2 read-only re-audit of the whole T4 change set.
+
+CLAUDE:
+The reviewer's iteration 2 re-audit is running in the background. I'll apply the loop rules to its result once it reports.
+
+AGENT android-reviewer:
+T4 Re-audit (iteration 2): UI state, actions and ViewModel
+
+Verdict: APPROVED. I found no issues at any severity, and the change can go to a PR.
+
+I read every file in the change set in full, plus the domain code it calls (domain/*.kt), the T4 entry in docs/tasks.md and plan sections 3.4, 4.1, 4.2 and 6. I also checked the domain CalculatorInputTest.kt to see what it already covers.
+
+Files reviewed:
+- app/src/main/java/com/example/calcajani/ui/calculator/CalculatorUiState.kt
+- app/src/main/java/com/example/calcajani/ui/calculator/CalculatorViewModel.kt
+- app/src/test/java/com/example/calcajani/ui/calculator/CalculatorUiStateMapperTest.kt
+- app/src/test/java/com/example/calcajani/ui/calculator/CalculatorViewModelTest.kt
+
+1. Findings
+- CRITICAL: none.
+  - No Double or Float anywhere in the change set; all math goes through the domain's BigDecimal engine.
+  - Nothing new under domain/, so no Android imports there.
+  - No collectAsState(); there is no Compose code in T4.
+  - No unhandled exceptions. onAction only calls domain transitions that can't throw, and CalculatorEngine.evaluate catches ArithmeticException.
+- MAJOR: none. Every edge case required by review-qa B1–B6, plan §4.1 and plan §6 has a test. No Composables in T4, so the ViewModel-to-child, Scaffold and colour rules don't apply.
+- MINOR: none.
+- NIT: none.
+
+Points I checked that turned out not to be defects:
+- Duplicate digit check (CalculatorViewModel.kt:23): this repeats the '0'..'9' check that CalculatorInput.appendDigit already does. It's harmless, makes the acceptance criterion visible in the ViewModel, and skips a pointless update. Not a defect.
+- update { input.toUiState() } (CalculatorViewModel.kt:33): the lambda ignores the previous state. That's correct, because input is the source of truth, and it matches plan §4.2.
+- Error-state display value (CalculatorUiState.kt:34-38): when there's an error, the display value is the expression's last number. That's fine because the UI shows the error message instead (plan §4.1).
+- Missing formatter parameter: still not a defect. CalculatorInput.evaluate calls the DisplayFormatter object internally, so the ViewModel has nothing to inject.
+- "New operator ignored at the cap": a valid 30-token expression always ends in an operator, so this case can't be reached through the ViewModel. The test at CalculatorViewModelTest.kt:564 covers replacing the operator at the cap, and :590 covers the 29 → 30 step. CalculatorInputTest.kt:303-313 covers the domain-only cases.
+- ± at the cap: there is no ViewModel test for it, but ± there would add a -0 token, and the domain token-cap tests already cover adding a token at the cap. Not a gap for T4.
+- Turbine tests: all of them consume every item or end with expectNoEvents(), so none can pass without checking anything. Ignored inputs are checked with expectNoEvents() (lines 90, 142, 321, 415) or by comparing uiState.value before and after (lines 106, 258, 524, 549, 560). awaitItem() is never used to check an ignored input.
+- Test dependencies: Turbine 1.2.1 and coroutines-test 1.10.2 are declared in app/build.gradle.kts:51-52.
+
+2. Acceptance criteria
+- CalculatorAction has Digit, Operator, Decimal, Negate, Equals, Delete and Clear: PASS (CalculatorUiState.kt:14-23).
+- CalculatorUiState has expression, displayValue and error, with no active-operator field: PASS (CalculatorUiState.kt:8-12).
+- input is a private var, published through a private _uiState with update { } and asStateFlow(): PASS (CalculatorViewModel.kt:15-18, 33).
+- A single onAction entry point: PASS (CalculatorViewModel.kt:20; it is the only public function).
+- No init {}, Channel, LiveData or dispatchers: PASS (grep finds none in either source set).
+- A non-digit Char in Digit is ignored: PASS (CalculatorViewModel.kt:23; tested at lines 78-93 with a . / :, and at 96-108 from the evaluated state).
+- Mapper tests: Unicode symbols PASS (lines 15, 106); " =" suffix after evaluation PASS (lines 78, 98); "0" fallback PASS (lines 57, 64, 121); error passthrough PASS (lines 98, 121, 131).
+- ViewModel tests use runTest and Turbine with no MainDispatcherRule, and cover B1–B6: PASS.
+  - B1 initial state: line 29
+  - B2 digits and leading zeros: lines 43, 53
+  - B3 decimal: lines 115, 125, 135
+  - B4 operators: lines 183, 193, 274
+  - B5 delete and clear: lines 294-372
+  - B6 error recovery: lines 379-443
+  - Also covered: ± alternation and ± on a result (lines 450-525), the 30-token cap (lines 542-601), and = with a trailing operator (line 262).
+- Ignored inputs are checked with uiState.value or expectNoEvents(), not awaitItem(): PASS.
+- Plan §4.1, the error stays until the next digit, ., ⌫ or C: PASS.
+  - Digit clears it: line 392
+  - . clears it: line 420
+  - ⌫ clears it: line 433
+  - C clears it: line 350
+  - Operator ignored during an error: line 405
+  - ± ignored during an error: line 514
+
+3. Final counts
+CRITICAL 0, MAJOR 0, MINOR 0, NIT 0, TOTAL 0
+
+Findings: 0
+
+CLAUDE:
+[no separate message; the loop stopped at zero findings]
+
+TOOL:
+Command: sed -i to change the T4 checkbox in docs/tasks.md from [ ] to [x]; git diff --stat docs/tasks.md; git status --short; git ls-files --others --exclude-standard
+Output: docs/tasks.md changed by 1 insertion and 1 deletion. git status lists docs/tasks.md (modified) and the two untracked directories under app/src/main/java/com/example/calcajani/ui/calculator/ and app/src/test/java/com/example/calcajani/ui/. All changed files are in scope for T4.
+
+TOOL:
+Command: git add -A; git diff --cached --stat; git diff --cached -U0 docs/tasks.md | grep '^+- \[x\]'; git commit with message "feat(ui): add CalculatorUiState, actions and ViewModel (T4)" and Co-Authored-By trailer; git log -1; git status --short
+Output: 5 files changed, 827 insertions(+), 1 deletion(-). Staged line: +- [x] **T4 – UI state, actions and ViewModel**. Commit 3b398b1482c153c51bcd5acbb3e46adb9cd362f3, subject "feat(ui): add CalculatorUiState, actions and ViewModel (T4)". Tree clean.
+
+CLAUDE:
+T4 is done and committed on `feat/calculator-viewmodel` as `3b398b1`. I haven't pushed or opened a PR.
+
+- Gates: testDebugUnitTest ran 179 tests with 0 failures, 0 errors and 0 skipped. That total includes the existing domain tests, and T4 adds 56 of them. assembleDebug succeeds.
+- Quality loop: 2 of 3 iterations.
+  - Iteration 1: 0 CRITICAL, 1 MAJOR, 0 MINOR, 2 NIT.
+  - Iteration 2: zero findings, so the loop stopped.
+- Fixes (iteration 1, no production code changed):
+  - MAJOR: nothing tested ⌫ clearing an error, which plan §4.1 requires. I added `delete after an error clears it and returns to empty editing` to CalculatorViewModelTest.kt. It evaluates 5 ÷ 0 =, presses ⌫, and asserts CalculatorUiState().
+  - NIT: added the 8 missing // endregion markers in CalculatorViewModelTest.kt.
+  - NIT: removed an assertion in CalculatorUiStateMapperTest.kt that locked in a leading-space expression for an empty failed state, which can't occur.
+- Open findings: none.
+- Task status: T4 is ticked [x] in docs/tasks.md.
+
+Three things need follow-up:
+- Plan §4.2 is out of date. It shows a formatter: DisplayFormatter constructor parameter, but DisplayFormatter is an object, so the ViewModel takes only engine. The plan's snippet needs updating; I didn't edit docs/architecture-plan.md because it is outside T4's file list.
+- The 30-token operator cap can't be reached from the ViewModel. A 30-token expression always ends in an operator, so a new operator replaces it instead of being rejected. The cap guard in appendOperator only fires after a trailing number at 30 tokens, which the UI can't produce. The QA tests cover the observable behaviour. It is worth checking whether that T3 guard is needed.
+- The NIT level exists only in the run-task command. The reviewer agent and review skill still define three levels.
+
+When you want it, the next step is git push -u origin feat/calculator-viewmodel and a PR.
+
+USER:
+i pushed it, now reply to qodo please
+
+TOOL:
+Command: git status; git branch --show-current; git rev-parse upstream; gh pr list --head feat/calculator-viewmodel --state all --json number,title,url,state,headRefName
+Output: branch feat/calculator-viewmodel, upstream origin/feat/calculator-viewmodel, PR #4 OPEN, titled "feat(ui): add CalculatorUiState, actions and ViewModel (T4)", https://github.com/moranjani/Calcajani/pull/4.
+
+TOOL:
+Command: gh api repos/moranjani/Calcajani/issues/4/comments; gh api repos/moranjani/Calcajani/pulls/4/comments; gh api repos/moranjani/Calcajani/pulls/4/reviews
+Output (relevant): an issue-level comment from qodo-code-review[bot] with the PR summary and the review. The review reports "Bugs (1)" with one Low finding: "Failed-display test misses a regression" at app/src/test/java/com/example/calcajani/ui/calculator/CalculatorUiStateMapperTest.kt lines 113-117 and CalculatorUiState.kt lines 34-38 and 48-49. The finding says that the test "failed uses the last number of the expression as display value" uses 0 as its final operand, the same as the fallback, so a Failed branch returning a constant "0" would still pass. The recommended fix is a failed expression with distinct operands and a nonzero final operand, such as 999999999999999 × 2 with Overflow, asserting displayValue "2". A second Qodo comment ("Qodo Fixer") says no findings are within the configured fix scope. The PR summary also lists a single derived StateFlow as an alternative approach and says the current approach is acceptable for T4. There are no inline review comments and no formal reviews.
+[Qodo output abridged; diff and risk-section markup omitted]
+
+TOOL:
+Command: gh api inline review comments with --jq length; sed -n of CalculatorUiState.kt lines 25-49 and CalculatorUiStateMapperTest.kt lines 105-130
+Output: inline review comments 0; reviews 0. The Failed branch uses expression.lastNumberText() for displayValue. The test uses 5 ÷ 0 as the Failed expression, asserting displayValue "0".
+
+TOOL:
+Command: gh pr comment 4 --repo moranjani/Calcajani --body (reply text); gh api issues/4/comments to read the posted URL
+Output: https://github.com/moranjani/Calcajani/pull/4#issuecomment-7705502716, posted by moranjani at 16:10:27 UTC.
+Reply text posted: Thanks, agreed on the Low finding in CalculatorUiStateMapperTest.kt. The test failed uses the last number of the expression as display value ends in 5 ÷ 0, so its final operand is 0. That is the same value as the empty-expression fallback, so a constant "0" in the Failed branch would pass both tests. I'll add a failed case with a nonzero final operand (999999999999999 × 2 with CalculatorError.Overflow, asserting "2") and keep the empty-expression test. This is a test-only change. It is not in this PR yet and will go in a follow-up commit. On the summary's note about a single derived StateFlow: agreed it is a valid alternative. I'm keeping the current design for T4. It needs no coroutine scope, and every write goes through onAction. I'll revisit it if the ViewModel grows.
+
+CLAUDE:
+I replied to Qodo on PR #4: https://github.com/moranjani/Calcajani/pull/4#issuecomment-7705502716
+
+Qodo left one Low finding, and I checked it against the code. The test failed uses the last number of the expression as display value ends in 5 ÷ 0, so its final operand is 0, the same as the fallback. A constant "0" would pass both tests. My reply agrees and says the fix will come in a follow-up commit. I didn't change any code.
+
+Qodo's summary also suggested a single derived StateFlow as an alternative. I said I'm keeping the current design for T4 and will revisit it if the ViewModel grows.
+
+Do you want me to add the failed-case test (999999999999999 × 2 with Overflow, asserting "2"), run the gates, and push it to feat/calculator-viewmodel?
+
+USER:
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+<command-name>/effort</command-name>
+<command-message>effort</command-message>
+<command-args></command-args>
+[/effort output: Cancelled]
+
+USER:
+<local-command-caveat>The command below was run directly in Claude Code, not sent to you as a request, and its output goes straight to the user. It's recorded here as context for later messages.</local-command-caveat>
+<command-name>/effort</command-name>
+<command-message>effort</command-message>
+<command-args></command-args>
+[/effort output: Set effort level to high (saved as your default for new sessions): Comprehensive implementation with extensive testing and documentation]
+
+USER:
+yes, finish
+
+TOOL:
+Command: Read CalculatorUiStateMapperTest.kt lines 1-15; grep for Multiply and Overflow in domain/CalculatorTypes.kt; git status; git branch --show-current
+Output: imports confirmed (CalculatorError, CalculatorInput, ExpressionToken Number as NumberToken, Operator, MathOperator, assertEquals, assertNull, Test). MathOperator.Multiply("×") and CalculatorError.Overflow exist. Branch feat/calculator-viewmodel, tree clean.
+
+TOOL:
+Edit: CalculatorUiStateMapperTest.kt, added the test `failed shows a nonzero final operand rather than the zero fallback` after `failed uses the last number of the expression as display value`. It builds Failed with NumberToken("999999999999999"), Operator(MathOperator.Multiply), NumberToken("2"), and CalculatorError.Overflow, and asserts displayValue "2", expression "999999999999999 × 2 =", and error Overflow.
+Output: The file was updated successfully.
+
+TOOL:
+Command: ./gradlew testDebugUnitTest --console=plain; ./gradlew assembleDebug --console=plain; total the JUnit XML results; grep for the new testcase name
+Output: testDebugUnitTest exit=0, assembleDebug exit=0. BUILD SUCCESSFUL. JUnit totals: tests=180 failures=0 errors=0 skipped=0. testcase "failed shows a nonzero final operand rather than the zero fallback" present in CalculatorUiStateMapperTest.xml.
+
+TOOL:
+Command: git add CalculatorUiStateMapperTest.kt; git commit -q -F (message "test(ui): cover nonzero final operand in failed display (T4)" with Co-Authored-By trailer); git push; git log -2 --oneline; git status --short; git rev-parse HEAD origin/feat/calculator-viewmodel
+Output: cb711df test(ui): cover nonzero final operand in failed display (T4). Push: 3b398b1..cb711df feat/calculator-viewmodel -> feat/calculator-viewmodel. HEAD and origin/feat/calculator-viewmodel both cb711df8c53634dee93350cd4ef95297c9456e6d. Tree clean.
+
+TOOL:
+Command: gh pr comment 4 --repo moranjani/Calcajani --body (follow-up reply text)
+Output: https://github.com/moranjani/Calcajani/pull/4#issuecomment-7705691373
+Reply text posted: Done in cb711df. I added failed shows a nonzero final operand rather than the zero fallback: 999999999999999 × 2 with CalculatorError.Overflow, asserting displayValue "2". The empty-expression test is unchanged. Test-only change. testDebugUnitTest passes (180 tests, 0 failures), and assembleDebug succeeds.
+
+CLAUDE:
+The Qodo finding is fixed and pushed to PR #4, and I've replied to Qodo with the commit.
+
+- Fix: I added failed shows a nonzero final operand rather than the zero fallback. It uses 999999999999999 × 2 with Overflow and checks that the display shows "2". The empty-expression test is unchanged. The commit is cb711df, a test-only change.
+- Gates: testDebugUnitTest ran 180 tests with 0 failures and 0 errors. assembleDebug succeeds.
+- Push: feat/calculator-viewmodel now points to cb711df on origin.
+- Replies on PR #4: the first one agreed with the finding and promised the fix. The follow-up links the commit and gives the test results: https://github.com/moranjani/Calcajani/pull/4#issuecomment-7705691373
+
+I didn't re-run the review loop for this commit. It only adds a test, and the gates above cover it.
+
+USER:
+<command-message>log-task</command-message>
+<command-name>/log-task</command-name>
+<command-args>T4</command-args>
+Create a transcript for task **T4** and commit it on the current branch.
+
+## What the file is
+A single plain-text file, `docs/logs/T4-transcript.txt`, containing every prompt and every piece of model feedback in this session, from the beginning to the end, in the order they happened. It is a transcript, not a summary.
+
+## 1. Write the file
+- Start from the first user message of this session and go to the last one before this command.
+- Include, in order:
+  - Every user message, copied exactly as written (including the expanded text of slash commands such as `/run-task`), labelled `USER:`.
+  - Every model response and feedback message, labelled `CLAUDE:`, copied as written. This includes the summaries and answers shown to the user.
+  - Sub-agent reports that came back to this session, labelled `AGENT <name>:`, copied as written.
+  - Tool calls and their results that are shown to the user (for example test runs and their outcome), labelled `TOOL:`, with the command and the output that matters.
+- Do not paraphrase, shorten, reorder or fix typos. Do not add commentary inside the transcript.
+- Do not include content from the file itself beyond what the messages show.
+- Plain text only: no markdown headings or block quotes.
+
+## 2. Commit only the transcript
+- Stage the file: `git add docs/logs/T4-transcript.txt`.
+- Commit only that path, so other staged files are left out:
+  `git commit -m "docs: add session transcript for T4" -- docs/logs/T4-transcript.txt`
+- Do not push.
+
+## 3. Report
+Give the commit hash and the transcript path.
