@@ -27,7 +27,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `CalculatorEngineTest`: review-qa matrix A1–A6. Basic ops. `0.1 + 0.2 = 0.3`. `1.005 × 2 = 2.01`. `3 − 8 = -5`. Negative × negative. `0 + 5`, `0 × 99`, `0 ÷ 5`. `5 ÷ 0` and `0 ÷ 0` → `CalculationResult.Failure(CalculatorError.DivisionByZero)`. `999999999999999 × 999999999999999` → `Failure(Overflow)`. `2 + 3 × 4 = 14`. `1 ÷ 3` does not throw. Malformed token lists → `Failure(InvalidExpression)`.
     - `DisplayFormatterTest`: `4.00` → `"4"`. `1000` → `"1000"`. Zero with a scale → `"0"`. `1 ÷ 3` → 15 digits. `1E-18` → `"0"`. Negatives. A 15-digit integer is unchanged.
 
-- [ ] **T3 – Input state machine**
+- [x] **T3 – Input state machine**
   - Branch: `feat/calculator-input`
   - Creates: `domain/CalculatorInput.kt`
   - Depends on: T2
