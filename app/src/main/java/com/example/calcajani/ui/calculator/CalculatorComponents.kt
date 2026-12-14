@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -35,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -51,6 +53,7 @@ import com.example.calcajani.R
 import com.example.calcajani.domain.MathOperator
 import com.example.calcajani.ui.theme.CalcColors
 import com.example.calcajani.ui.theme.CalcajaniTheme
+import kotlin.math.ceil
 
 // region Key model (plain Kotlin, JVM-testable)
 
@@ -80,7 +83,11 @@ private fun digitKey(c: Char) = CalculatorKey(
     span = if (c == '0') 2 else 1,
 )
 
-private fun operatorKey(op: MathOperator, tag: String, @StringRes description: Int) = CalculatorKey(
+private fun operatorKey(
+    op: MathOperator,
+    tag: String,
+    @StringRes description: Int,
+) = CalculatorKey(
     label = op.symbol,
     action = CalculatorAction.Operator(op),
     role = KeyRole.Operator,
@@ -93,18 +100,63 @@ const val KEYPAD_COLUMNS = 4
 /** The keypad layout, row by row. Each row's spans add up to [KEYPAD_COLUMNS]. */
 val CalculatorKeyRows: List<List<CalculatorKey>> = listOf(
     listOf(
-        CalculatorKey("C", CalculatorAction.Clear, KeyRole.Utility, "btn_clear", R.string.key_clear),
-        CalculatorKey("±", CalculatorAction.Negate, KeyRole.Utility, "btn_negate", R.string.key_negate),
-        CalculatorKey("⌫", CalculatorAction.Delete, KeyRole.Utility, "btn_delete", R.string.key_delete),
+        CalculatorKey(
+            "C",
+            CalculatorAction.Clear,
+            KeyRole.Utility,
+            "btn_clear",
+            R.string.key_clear,
+        ),
+        CalculatorKey(
+            "±",
+            CalculatorAction.Negate,
+            KeyRole.Utility,
+            "btn_negate",
+            R.string.key_negate,
+        ),
+        CalculatorKey(
+            "⌫",
+            CalculatorAction.Delete,
+            KeyRole.Utility,
+            "btn_delete",
+            R.string.key_delete,
+        ),
         operatorKey(MathOperator.Divide, "btn_divide", R.string.key_divide),
     ),
-    listOf(digitKey('7'), digitKey('8'), digitKey('9'), operatorKey(MathOperator.Multiply, "btn_multiply", R.string.key_multiply)),
-    listOf(digitKey('4'), digitKey('5'), digitKey('6'), operatorKey(MathOperator.Subtract, "btn_subtract", R.string.key_subtract)),
-    listOf(digitKey('1'), digitKey('2'), digitKey('3'), operatorKey(MathOperator.Add, "btn_add", R.string.key_add)),
+    listOf(
+        digitKey('7'),
+        digitKey('8'),
+        digitKey('9'),
+        operatorKey(MathOperator.Multiply, "btn_multiply", R.string.key_multiply),
+    ),
+    listOf(
+        digitKey('4'),
+        digitKey('5'),
+        digitKey('6'),
+        operatorKey(MathOperator.Subtract, "btn_subtract", R.string.key_subtract),
+    ),
+    listOf(
+        digitKey('1'),
+        digitKey('2'),
+        digitKey('3'),
+        operatorKey(MathOperator.Add, "btn_add", R.string.key_add),
+    ),
     listOf(
         digitKey('0'),
-        CalculatorKey(".", CalculatorAction.Decimal, KeyRole.Digit, "btn_decimal", R.string.key_decimal),
-        CalculatorKey("=", CalculatorAction.Equals, KeyRole.Equals, "btn_equals", R.string.key_equals),
+        CalculatorKey(
+            ".",
+            CalculatorAction.Decimal,
+            KeyRole.Digit,
+            "btn_decimal",
+            R.string.key_decimal,
+        ),
+        CalculatorKey(
+            "=",
+            CalculatorAction.Equals,
+            KeyRole.Equals,
+            "btn_equals",
+            R.string.key_equals,
+        ),
     ),
 )
 
@@ -116,10 +168,30 @@ val CalculatorKeyRows: List<List<CalculatorKey>> = listOf(
 data class KeyStyle(val top: Color, val base: Color, val bottom: Color, val edge: Color)
 
 object PlasticKeyStyles {
-    val Digit = KeyStyle(CalcColors.DigitTop, CalcColors.DigitBase, CalcColors.DigitBottom, CalcColors.DigitEdge)
-    val Operator = KeyStyle(CalcColors.OperatorTop, CalcColors.OperatorBase, CalcColors.OperatorBottom, CalcColors.OperatorEdge)
-    val Utility = KeyStyle(CalcColors.UtilityTop, CalcColors.UtilityBase, CalcColors.UtilityBottom, CalcColors.UtilityEdge)
-    val Equals = KeyStyle(CalcColors.EqualsTop, CalcColors.EqualsBase, CalcColors.EqualsBottom, CalcColors.EqualsEdge)
+    val Digit = KeyStyle(
+        CalcColors.DigitTop,
+        CalcColors.DigitBase,
+        CalcColors.DigitBottom,
+        CalcColors.DigitEdge,
+    )
+    val Operator = KeyStyle(
+        CalcColors.OperatorTop,
+        CalcColors.OperatorBase,
+        CalcColors.OperatorBottom,
+        CalcColors.OperatorEdge,
+    )
+    val Utility = KeyStyle(
+        CalcColors.UtilityTop,
+        CalcColors.UtilityBase,
+        CalcColors.UtilityBottom,
+        CalcColors.UtilityEdge,
+    )
+    val Equals = KeyStyle(
+        CalcColors.EqualsTop,
+        CalcColors.EqualsBase,
+        CalcColors.EqualsBottom,
+        CalcColors.EqualsEdge,
+    )
 
     fun forRole(role: KeyRole): KeyStyle = when (role) {
         KeyRole.Digit -> Digit
@@ -138,7 +210,8 @@ private val MinKeySize: Dp = 48.dp
 /**
  * A pastel 3D key. [modifier] controls width and total height; the 5 dp edge is part of
  * that height, so the face is the total height minus 5 dp. [PlasticKeypad] guarantees keys of at
- * least 48 dp; the key itself only asks for 48 dp and defers to tighter incoming constraints.
+ * least 48 dp; the key itself only asks for a 48 dp minimum height and defers to tighter
+ * incoming constraints.
  */
 @Composable
 fun PlasticKey(
@@ -222,24 +295,42 @@ fun PlasticKey(
  * fit, the keypad scrolls vertically instead of shrinking keys. Likewise, below the minimum
  * width ([KEYPAD_COLUMNS] keys of 48 dp plus gaps) it scrolls horizontally.
  *
- * Deviation from the plan: rows are sized by a computed height, not `weight`, because
- * `weight` cannot be combined with `verticalScroll` for height.
+ * Must be given bounded constraints. In a Column, give it `Modifier.weight(1f)`.
+ *
+ * The fit/scroll decision is made in whole pixels, after the gaps are rounded the way layout
+ * rounds them, so every row and column is at least 48 dp on screen.
+ *
+ * When the keys fit, rows use `weight(1f)` so the layout divides the pixels exactly and
+ * nothing is clipped; the vertical scroll is present but disabled. When they do not fit, rows
+ * get a fixed 48 dp height inside an enabled vertical scroll, because `weight` needs a bounded
+ * height, which an active `verticalScroll` does not provide.
  */
 @Composable
 fun PlasticKeypad(
     onAction: (CalculatorAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDensity.current
     BoxWithConstraints(modifier = modifier) {
         val rowCount = CalculatorKeyRows.size
-        val fitHeight = (maxHeight - KeyGap * (rowCount - 1)) / rowCount
-        val keyHeight = fitHeight.coerceAtLeast(MinKeySize)
-        val minWidth = MinKeySize * KEYPAD_COLUMNS + KeyGap * (KEYPAD_COLUMNS - 1)
-        val keypadWidth = maxOf(maxWidth, minWidth)
+        // Round up so a key is never below 48 dp; gaps round as Arrangement.spacedBy rounds them.
+        val minKeyPx = ceil(with(density) { MinKeySize.toPx() }).toInt()
+        val gapPx = with(density) { KeyGap.roundToPx() }
+        // Integer division floors, which is the smallest size weighted layout can hand out.
+        val fitKeyHeightPx = (constraints.maxHeight - gapPx * (rowCount - 1)) / rowCount
+        val fitKeyWidthPx = (constraints.maxWidth - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
         // Scroll containers delay press feedback, so enable them only when the keypad overflows.
-        val scrollsVertically = fitHeight < MinKeySize
-        val scrollsHorizontally = maxWidth < minWidth
+        val scrollsVertically = fitKeyHeightPx < minKeyPx
+        val scrollsHorizontally = fitKeyWidthPx < minKeyPx
+        val minKeyDp = with(density) { minKeyPx.toDp() }
+        val minWidth = with(density) {
+            (minKeyPx * KEYPAD_COLUMNS + gapPx * (KEYPAD_COLUMNS - 1)).toDp()
+        }
+        val keypadWidth = if (scrollsHorizontally) minWidth else maxWidth
 
+        // Order matters: fillMaxSize() must come first. It gives the Column a bounded height, so
+        // the weighted rows get real space while the (disabled) verticalScroll is in the chain.
+        // Moved after the scroll modifiers, the weighted rows would collapse to 0 px.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -249,7 +340,15 @@ fun PlasticKeypad(
         ) {
             CalculatorKeyRows.forEach { row ->
                 Row(
-                    modifier = Modifier.width(keypadWidth),
+                    modifier = Modifier
+                        .width(keypadWidth)
+                        .then(
+                            if (scrollsVertically) {
+                                Modifier.height(minKeyDp)
+                            } else {
+                                Modifier.weight(1f)
+                            },
+                        ),
                     horizontalArrangement = Arrangement.spacedBy(KeyGap),
                 ) {
                     row.forEach { key ->
@@ -259,7 +358,7 @@ fun PlasticKeypad(
                             onClick = { onAction(key.action) },
                             modifier = Modifier
                                 .weight(key.span.toFloat())
-                                .height(keyHeight)
+                                .fillMaxHeight()
                                 .testTag(key.testTag),
                             style = PlasticKeyStyles.forRole(key.role),
                         )
