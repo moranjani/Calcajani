@@ -1,0 +1,293 @@
+package com.example.calcajani.ui.calculator
+
+import androidx.annotation.StringRes
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.calcajani.R
+import com.example.calcajani.domain.MathOperator
+import com.example.calcajani.ui.theme.CalcColors
+import com.example.calcajani.ui.theme.CalcajaniTheme
+
+// region Key model (plain Kotlin, JVM-testable)
+
+enum class KeyRole { Digit, Operator, Utility, Equals }
+
+/** One keypad key: what it shows, what it does, and how it is laid out. */
+data class CalculatorKey(
+    val label: String,
+    val action: CalculatorAction,
+    val role: KeyRole,
+    val testTag: String,
+    @param:StringRes val contentDescription: Int,
+    val span: Int = 1,
+)
+
+private val digitNames = intArrayOf(
+    R.string.key_0, R.string.key_1, R.string.key_2, R.string.key_3, R.string.key_4,
+    R.string.key_5, R.string.key_6, R.string.key_7, R.string.key_8, R.string.key_9,
+)
+
+private fun digitKey(c: Char) = CalculatorKey(
+    label = c.toString(),
+    action = CalculatorAction.Digit(c),
+    role = KeyRole.Digit,
+    testTag = "btn_$c",
+    contentDescription = digitNames[c - '0'],
+    span = if (c == '0') 2 else 1,
+)
+
+private fun operatorKey(op: MathOperator, tag: String, @StringRes description: Int) = CalculatorKey(
+    label = op.symbol,
+    action = CalculatorAction.Operator(op),
+    role = KeyRole.Operator,
+    testTag = tag,
+    contentDescription = description,
+)
+
+const val KEYPAD_COLUMNS = 4
+
+/** The keypad layout, row by row. Each row's spans add up to [KEYPAD_COLUMNS]. */
+val CalculatorKeyRows: List<List<CalculatorKey>> = listOf(
+    listOf(
+        CalculatorKey("C", CalculatorAction.Clear, KeyRole.Utility, "btn_clear", R.string.key_clear),
+        CalculatorKey("±", CalculatorAction.Negate, KeyRole.Utility, "btn_negate", R.string.key_negate),
+        CalculatorKey("⌫", CalculatorAction.Delete, KeyRole.Utility, "btn_delete", R.string.key_delete),
+        operatorKey(MathOperator.Divide, "btn_divide", R.string.key_divide),
+    ),
+    listOf(digitKey('7'), digitKey('8'), digitKey('9'), operatorKey(MathOperator.Multiply, "btn_multiply", R.string.key_multiply)),
+    listOf(digitKey('4'), digitKey('5'), digitKey('6'), operatorKey(MathOperator.Subtract, "btn_subtract", R.string.key_subtract)),
+    listOf(digitKey('1'), digitKey('2'), digitKey('3'), operatorKey(MathOperator.Add, "btn_add", R.string.key_add)),
+    listOf(
+        digitKey('0'),
+        CalculatorKey(".", CalculatorAction.Decimal, KeyRole.Digit, "btn_decimal", R.string.key_decimal),
+        CalculatorKey("=", CalculatorAction.Equals, KeyRole.Equals, "btn_equals", R.string.key_equals),
+    ),
+)
+
+// endregion
+
+// region Plastic key rendering
+
+/** Colours for one key type: gradient top, base, bottom, and the 3D bottom edge. */
+data class KeyStyle(val top: Color, val base: Color, val bottom: Color, val edge: Color)
+
+object PlasticKeyStyles {
+    val Digit = KeyStyle(CalcColors.DigitTop, CalcColors.DigitBase, CalcColors.DigitBottom, CalcColors.DigitEdge)
+    val Operator = KeyStyle(CalcColors.OperatorTop, CalcColors.OperatorBase, CalcColors.OperatorBottom, CalcColors.OperatorEdge)
+    val Utility = KeyStyle(CalcColors.UtilityTop, CalcColors.UtilityBase, CalcColors.UtilityBottom, CalcColors.UtilityEdge)
+    val Equals = KeyStyle(CalcColors.EqualsTop, CalcColors.EqualsBase, CalcColors.EqualsBottom, CalcColors.EqualsEdge)
+
+    fun forRole(role: KeyRole): KeyStyle = when (role) {
+        KeyRole.Digit -> Digit
+        KeyRole.Operator -> Operator
+        KeyRole.Utility -> Utility
+        KeyRole.Equals -> Equals
+    }
+}
+
+private val KeyEdgeDepth: Dp = 5.dp
+private val KeyPressDepth: Dp = 4.dp
+private val KeyCorner: Dp = 20.dp
+private val KeyGap: Dp = 12.dp
+private val MinKeySize: Dp = 48.dp
+
+/**
+ * A pastel 3D key. [modifier] controls width and total height; the 5 dp edge is part of
+ * that height, so the face is the total height minus 5 dp. [PlasticKeypad] guarantees keys of at
+ * least 48 dp; the key itself only asks for 48 dp and defers to tighter incoming constraints.
+ */
+@Composable
+fun PlasticKey(
+    label: String,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: KeyStyle = PlasticKeyStyles.Digit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val haptic = LocalHapticFeedback.current
+    val shape = RoundedCornerShape(KeyCorner)
+
+    val faceOffset by animateDpAsState(
+        targetValue = if (isPressed) KeyPressDepth else 0.dp,
+        animationSpec = if (isPressed) {
+            tween(durationMillis = 60)
+        } else {
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMediumLow,
+            )
+        },
+        label = "faceOffset",
+    )
+
+    Box(
+        modifier = modifier
+            .heightIn(min = MinKeySize)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                },
+            )
+            .semantics { this.contentDescription = contentDescription },
+    ) {
+        // Fixed 3D edge underneath; it shows as the face sinks.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = KeyEdgeDepth)
+                .background(style.edge, shape),
+        )
+
+        // Moving top face.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = KeyEdgeDepth)
+                .offset(y = faceOffset)
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0f to style.top,
+                            0.6f to style.base,
+                            1f to style.bottom,
+                        ),
+                    ),
+                    shape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                color = CalcColors.KeyLabel,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clearAndSetSemantics { },
+            )
+        }
+    }
+}
+
+/**
+ * Full keypad. Rows share the available height (each at least 48 dp); if that does not
+ * fit, the keypad scrolls vertically instead of shrinking keys. Likewise, below the minimum
+ * width ([KEYPAD_COLUMNS] keys of 48 dp plus gaps) it scrolls horizontally.
+ *
+ * Deviation from the plan: rows are sized by a computed height, not `weight`, because
+ * `weight` cannot be combined with `verticalScroll` for height.
+ */
+@Composable
+fun PlasticKeypad(
+    onAction: (CalculatorAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier = modifier) {
+        val rowCount = CalculatorKeyRows.size
+        val fitHeight = (maxHeight - KeyGap * (rowCount - 1)) / rowCount
+        val keyHeight = fitHeight.coerceAtLeast(MinKeySize)
+        val minWidth = MinKeySize * KEYPAD_COLUMNS + KeyGap * (KEYPAD_COLUMNS - 1)
+        val keypadWidth = maxOf(maxWidth, minWidth)
+        // Scroll containers delay press feedback, so enable them only when the keypad overflows.
+        val scrollsVertically = fitHeight < MinKeySize
+        val scrollsHorizontally = maxWidth < minWidth
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .horizontalScroll(rememberScrollState(), enabled = scrollsHorizontally)
+                .verticalScroll(rememberScrollState(), enabled = scrollsVertically),
+            verticalArrangement = Arrangement.spacedBy(KeyGap),
+        ) {
+            CalculatorKeyRows.forEach { row ->
+                Row(
+                    modifier = Modifier.width(keypadWidth),
+                    horizontalArrangement = Arrangement.spacedBy(KeyGap),
+                ) {
+                    row.forEach { key ->
+                        PlasticKey(
+                            label = key.label,
+                            contentDescription = stringResource(key.contentDescription),
+                            onClick = { onAction(key.action) },
+                            modifier = Modifier
+                                .weight(key.span.toFloat())
+                                .height(keyHeight)
+                                .testTag(key.testTag),
+                            style = PlasticKeyStyles.forRole(key.role),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+// endregion
+
+@Preview(showBackground = true, name = "Keypad light")
+@Composable
+private fun PlasticKeypadLightPreview() {
+    CalcajaniTheme(darkTheme = false, dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            PlasticKeypad(onAction = {}, modifier = Modifier.height(420.dp))
+        }
+    }
+}
+
+@Preview(showBackground = true, name = "Keypad dark")
+@Composable
+private fun PlasticKeypadDarkPreview() {
+    CalcajaniTheme(darkTheme = true, dynamicColor = false) {
+        Surface(color = MaterialTheme.colorScheme.background) {
+            PlasticKeypad(onAction = {}, modifier = Modifier.height(420.dp))
+        }
+    }
+}
