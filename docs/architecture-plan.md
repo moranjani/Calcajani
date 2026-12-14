@@ -182,7 +182,7 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
 2. Round to 15 significant digits (`HALF_UP`).
 3. Cap decimal places at 15 (`setScale(15 − integerDigits, HALF_UP)` when needed). This stops tiny values such as `1E-18` from printing too long.
 4. `stripTrailingZeros()`. If the result is zero, return `"0"`. Otherwise return `toPlainString()`. Never `toString()`, so no `E` notation.
-- Maximum output: 15 digits, plus an optional `-` and `.`, so at most 17 characters.
+- Maximum output for successful calculator results (which the engine has already rounded and overflow-checked): 15 significant digits, plus an optional `-`, a `.`, and a leading `0` for values below 1, so at most 18 characters (for example `-0.333333333333333`). Arbitrary `BigDecimal` inputs passed directly to the formatter, such as `1E+20`, are rendered in full and can produce longer plain strings.
 - Examples: `4.00` → `4`, `1000` → `1000`, `1 ÷ 3` → `0.333333333333333`, `1E-18` → `0`.
 
 ### 3.4 Input state (`CalculatorInput.kt`)
@@ -273,7 +273,7 @@ class CalculatorViewModel(
 **Display (`CalculatorDisplay`, in `CalculatorComponents.kt`)**
 - Expression line: `bodyLarge`, `onSurfaceVariant`, `maxLines = 1`, `softWrap = false`.
 - Value line: `displayLarge`, `maxLines = 1`, `softWrap = false`. It is a polite live region (`Modifier.semantics { liveRegion = LiveRegionMode.Polite }`), so TalkBack announces results.
-- Font size is picked by the value's character count, with no `autoSize`. Starting thresholds (tune on device): up to 9 characters at 56 sp, up to 13 at 40 sp, and anything longer at 28 sp. The maximum is 17 characters.
+- Font size is picked by the value's character count, with no `autoSize`. Starting thresholds (tune on device): up to 9 characters at 56 sp, up to 13 at 40 sp, and anything longer at 28 sp. The maximum is 18 characters.
 - When `error` is set, the value line shows the error message in `colorScheme.error`.
 
 **Keypad (`PlasticKeypad`, in `CalculatorComponents.kt`)**

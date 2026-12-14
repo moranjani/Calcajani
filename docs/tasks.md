@@ -18,7 +18,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
   - Acceptance: Gradle sync and `assembleDebug` succeed. No Hilt, KSP, Room, Retrofit or Navigation added. The template app still launches.
   - Tests: the template `ExampleUnitTest` still passes. No new tests.
 
-- [ ] **T2 – Domain types, engine and formatter**
+- [x] **T2 – Domain types, engine and formatter**
   - Branch: `feat/calculator-domain`
   - Creates: `domain/CalculatorTypes.kt`, `domain/CalculatorEngine.kt`, `domain/DisplayFormatter.kt`
   - Depends on: none
