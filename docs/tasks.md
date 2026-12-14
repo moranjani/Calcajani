@@ -62,7 +62,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `CalcColors` uses the design palette. Hex values appear only in `CalcColors.kt`.
     - `PlasticKeypad(onAction: (CalculatorAction) -> Unit)` is the only callback, and each key carries its `CalculatorAction`.
     - The layout is `[C][±][⌫][÷]` / `[7][8][9][×]` / `[4][5][6][−]` / `[1][2][3][+]` / `[0 (2 cols)][.][=]`, in a 4-column grid with 12 dp gaps.
-    - Rows size by `weight`, and each key is at least 48 dp. The keypad scrolls when it doesn't fit.
+    - Keys are square where they fit and shrink toward 48 dp when the height is short. Each key is at least 48 dp, and the keypad scrolls only below that.
     - Custom `Box` + `clickable`, `indication = null`, `Role.Button`. No Material `Button`.
     - The press sink and spring match the design. The 5 dp edge is part of the key's height.
     - Labels are `#1E2630`, 26 sp, `FontWeight.Medium`, never white.
@@ -73,7 +73,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `CalculatorKeyTest` (JVM): 19 keys. Each digit maps to `Digit(c)`. Each operator maps to the right `MathOperator`. `±`, `C`, `⌫`, `=` and `.` map correctly. Test tags are unique. The grid is 4 columns, and `0` spans 2.
     - `@Preview` for `PlasticKeypad` in light and dark, to check that labels are readable and no grey outline appears.
 
-- [ ] **T6 – Display and stateless content**
+- [x] **T6 – Display and stateless content**
   - Branch: `feat/calculator-content`
   - Creates: `CalculatorDisplay` in `ui/calculator/CalculatorComponents.kt`, `CalculatorContent` in `ui/calculator/CalculatorScreen.kt`
   - Touches: `app/src/main/res/values/strings.xml` (error messages)

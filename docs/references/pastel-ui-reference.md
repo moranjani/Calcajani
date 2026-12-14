@@ -5,7 +5,7 @@ This file is a **verbatim snapshot** for android-dev. The app's version is adapt
 
 - Package names change to `com.example.calcajani.ui.theme` (colours) and `com.example.calcajani.ui.calculator` (keys).
 - `PlasticKeypad` takes `onAction: (CalculatorAction) -> Unit` instead of `onKey: (String) -> Unit` (typed actions).
-- Keys have no fixed 60 dp height. Rows size by `weight` with a 48 dp minimum (§4.3).
+- Keys have no fixed 60 dp height. Keys are square where they fit and shrink toward a 48 dp minimum (§4.3).
 - The `%` key is replaced by `⌫` (Delete). The layout is `[C][±][⌫][÷]` / `[7][8][9][×]` / `[4][5][6][−]` / `[1][2][3][+]` / `[0 (2 cols)][.][=]`.
 - `CalcColors` lives in `ui/theme/CalcColors.kt`. Key composables live in `ui/calculator/CalculatorComponents.kt`.
 
