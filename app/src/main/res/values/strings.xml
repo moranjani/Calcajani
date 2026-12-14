@@ -1,3 +1,29 @@
 <resources>
     <string name="app_name">Calcajani</string>
+
+    <!-- Key content descriptions -->
+    <string name="key_0">Zero</string>
+    <string name="key_1">One</string>
+    <string name="key_2">Two</string>
+    <string name="key_3">Three</string>
+    <string name="key_4">Four</string>
+    <string name="key_5">Five</string>
+    <string name="key_6">Six</string>
+    <string name="key_7">Seven</string>
+    <string name="key_8">Eight</string>
+    <string name="key_9">Nine</string>
+    <string name="key_decimal">Decimal point</string>
+    <string name="key_add">Add</string>
+    <string name="key_subtract">Subtract</string>
+    <string name="key_multiply">Multiply</string>
+    <string name="key_divide">Divide</string>
+    <string name="key_equals">Equals</string>
+    <string name="key_clear">Clear</string>
+    <string name="key_delete">Delete</string>
+    <string name="key_negate">Negate</string>
+
+    <!-- Errors -->
+    <string name="error_division_by_zero">Can\'t divide by zero</string>
+    <string name="error_overflow">Number too large</string>
+    <string name="error_invalid">Invalid expression</string>
 </resources>

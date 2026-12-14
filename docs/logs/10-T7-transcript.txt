@@ -1,0 +1,413 @@
+USER: <command-name>/clear</command-name>
+            <command-message>clear</command-message>
+            <command-args></command-args>
+
+USER: <command-message>run-task</command-message>
+<command-name>/run-task</command-name>
+<command-args>T7</command-args>
+You are the orchestrator for task **T7**. Follow CLAUDE.md's multi-agent workflow.
+
+## Context budget (read only this)
+
+1. Read `CLAUDE.md`.
+2. From `docs/tasks.md`, read ONLY the section for task `T7`: from its `- [ ] **T7 – …**` (or `[x]`) line down to the next task line. Do not read other tasks.
+3. From `docs/architecture-plan.md`, read ONLY the section(s) the task section references (for example `§3.4`) or that cover the files it touches. Do not read the whole plan.
+4. Do not read `docs/references/pastel-ui-reference.md` yet (see step 2).
+
+If `T7` is empty or no matching task exists in `docs/tasks.md`, stop and report that instead of guessing.
+
+## Workflow
+
+### 1. Git setup
+- Run `git branch --show-current`. If it is not `calcajani-dev`, run `git switch calcajani-dev`. If that fails, stop and report.
+- Make sure the working tree is clean (`git status --short` prints nothing). If it has unrelated changes, stop and ask.
+- Create the feature branch from `calcajani-dev`: `git switch -c <branch>`, where `<branch>` is the exact `Branch:` value in the task section (for example `feat/calculator-domain`). Do not rename it.
+- If the branch already exists (`git show-ref --verify refs/heads/<branch>` succeeds), stop and ask instead of reusing it.
+
+### 2. Develop with `android-dev`
+- Delegate to the `android-dev` agent. It must follow `.claude/skills/android-architecture/SKILL.md` and, for UI work, `.claude/skills/android-compose-ui/SKILL.md`.
+- Pass it the task section and the plan sections you read. Do not paste whole files.
+- Only if the task is a UI task (its `Touches`/`Creates` list includes Compose screens or UI components), also tell it to reference `docs/references/pastel-ui-reference.md`. For non-UI tasks, do not open that file.
+- Keep to the task's `Touches`/`Creates` list. Anything outside it is out of scope.
+
+### 3. Quality loop (maximum 3 iterations)
+Start at iteration 1. Each iteration runs 3a, 3b and 3c in order. Keep a record of every iteration's findings for the final report.
+
+**3a. Test with `android-qa`**
+- Delegate to `android-qa` to write or update the unit tests in the task's `Tests:` section. It must follow `.claude/skills/android-review-qa/SKILL.md`.
+- From iteration 2 on, also give it the findings that `android-dev` just fixed, so it can add tests for any behaviour they changed.
+- Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug`. Both must pass: zero failing and zero erroring tests, and a successful build.
+- If either fails, send the failure output to `android-dev` (production code) or `android-qa` (test code), then rerun. Make at most 2 such fix attempts per iteration. If it is still red after that, stop the loop and go to step 4 with the failure recorded. Do not send red code to review.
+
+**3b. Review with `android-reviewer`**
+- Delegate a strict, read-only audit to `android-reviewer`. It must audit against `.claude/skills/android-review-qa/SKILL.md`, `.claude/skills/android-architecture/SKILL.md`, `.claude/skills/android-compose-ui/SKILL.md` and the anti-patterns list in the review-qa skill.
+- Give it the change set, not your conclusions:
+  - `git diff calcajani-dev` for tracked changes.
+  - The output of `git ls-files --others --exclude-standard` for new files. It must read these in full.
+- Every iteration it re-audits the whole change set, not only the previous findings. This catches fixes that break something else.
+- It must report every finding at one of four severities:
+  - **CRITICAL**: crashes, data loss, `Double` or `Float` used for math, Android imports in `domain/`, `collectAsState()`, unhandled exceptions.
+  - **MAJOR**: missing unit tests for edge cases, a `ViewModel` passed to child Composables, missing `Scaffold` insets, hard-coded colours that break dark mode.
+  - **MINOR**: naming, redundant modifiers, missing `@Preview`, formatting polish.
+  - **NIT**: purely cosmetic and below MINOR, such as typos in comments or KDoc, import order, blank lines, trailing whitespace.
+  The review skill and the reviewer agent define only the first three levels. NIT is added here. Each finding must cite a file and line.
+- Tell it to run only read-only commands (`git diff`, `git show`, `git ls-files`, `grep`, reading files). It must not edit files or run Gradle.
+- It ends its report with the count per severity and a total.
+
+**3c. Decide**
+- If the total is zero, stop the loop and go to step 4.
+- If the total is above zero and this is iteration 1 or 2: send every finding of every severity to `android-dev`, with its file and line. It fixes all of them within the task's `Touches`/`Creates` list. If a fix needs a file outside that list, it reports the finding instead of editing that file. If it judges a finding wrong, it explains why in writing and leaves that code alone; the finding stays open. Then increase the iteration number by one and return to 3a.
+- If the total is above zero and this is iteration 3: stop the loop. Do not send fixes that would never be reviewed. Record every remaining finding for the final report.
+
+### 4. Wrap up and commit
+- If the last test or build run in 3a was red, do not commit. Report and stop.
+- Update `docs/tasks.md`: change the task's checkbox from `- [ ]` to `- [x]`, but only if no CRITICAL or MAJOR finding remains. CLAUDE.md requires CRITICAL and MAJOR findings to be fixed before a task is concluded. If one remains, leave `- [ ]`. Change nothing else in that file.
+- Run `git status --short`. Every changed file must belong to the task: its `Touches`/`Creates` files, its test files, or `docs/tasks.md`. If any other file appears, stop and ask instead of staging it. Otherwise stage everything with `git add -A`.
+- Commit on the feature branch with a Conventional Commit message that names the task, for example `feat(domain): add CalculatorEngine (T2)`. End the message with `Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>`, as the other commits in this repo do.
+- Do not push and do not open a PR unless asked.
+
+## Final report
+Report, in this order:
+- Branch name and commit hash. If nothing was committed, say so and say why.
+- Result of `testDebugUnitTest` and `assembleDebug`, with the test counts.
+- Quality loop: the number of iterations run (out of 3), and for each iteration the count of CRITICAL, MAJOR, MINOR and NIT findings.
+- Fixes made, grouped by iteration. List every CRITICAL and MAJOR fix in full.
+- Findings still open at the end, all severities, with file and line. If the loop stopped at 3 iterations or on a red build, say so plainly.
+- Task status in `docs/tasks.md`, and why it is or is not marked done.
+- Anything skipped or blocked, stated plainly.
+
+CLAUDE: I'll start by reading the T7 section in `docs/tasks.md` and the plan sections it points to.
+
+TOOL: Bash: grep -n "T7" docs/tasks.md | head -20
+
+TOOL RESULT:
+9:**Dependency graph:** `T1` and `T2` start in parallel → `T3` (needs T2) → `T4` (needs T1, T3) → `T5` (needs T4) → `T6` (needs T5) → `T7` (needs T6) → `T8`.
+92:- [ ] **T7 – Screen wiring and MainActivity**
+107:  - Depends on: T1–T7 merged
+
+TOOL: Bash: sed -n '92,108p' docs/tasks.md
+
+TOOL RESULT:
+- [ ] **T7 – Screen wiring and MainActivity**
+  - Branch: `feat/calculator-screen`
+  - Touches: `ui/calculator/CalculatorScreen.kt` (adds the stateful `CalculatorScreen`), `MainActivity.kt`
+  - Depends on: T6
+  - Acceptance:
+    - `CalculatorScreen(viewModel = viewModel { CalculatorViewModel() })` collects with `collectAsStateWithLifecycle()`, never `collectAsState()`, and passes `viewModel::onAction` to `CalculatorContent`.
+    - `MainActivity` keeps `enableEdgeToEdge()`, removes the template `Scaffold`, `Greeting` and `GreetingPreview`, and hosts `CalcajaniTheme { CalculatorScreen() }`.
+    - State survives rotation.
+    - Manual check on a phone emulator, portrait and landscape: `12.5 + 3 × 2 = 18.5`, `5 ÷ 0`, `±` on a result, a 30-token expression, and that keys stay at least 48 dp with the keypad scrolling in landscape.
+    - The `⌫` glyph renders. If it doesn't, switch to an inline vector drawable.
+  - Tests: all existing unit tests pass. Optional, not a gate: a `CalculatorScreenTest` instrumented test for `2 + 3 =`, using the test tags.
+
+- [ ] **T8 – Final review and fixes**
+  - Branch: `feat/review-fixes`
+  - Touches: only the files flagged by review
+  - Depends on: T1–T7 merged
+  - Work: android-reviewer audits `main` read-only against review-qa §1 and §3. Grep for `Double`, `toDouble`, `Float`, `BigDecimal(` with non-string arguments, `android.` under `domain/`, `collectAsState(`, `Channel`, and hex colours outside `CalcColors.kt`. android-dev fixes every CRITICAL and MAJOR finding. android-qa adds regression tests for each fix. Record the skill deviations in the PR descriptions (constructor DI instead of Hilt, no dispatcher, fixed pastel hex values).
+
+TOOL: Bash: git branch --show-current && git status --short && git show-ref --verify refs/heads/feat/calculator-screen; echo "exit=$?"
+
+TOOL RESULT:
+calcajani-dev
+fatal: 'refs/heads/feat/calculator-screen' - not a valid ref
+exit=128
+
+CLAUDE: The working tree is clean and the branch doesn't exist yet, so I'll create it. Then I'll read the plan sections for the screen and DI.
+
+TOOL: Bash: git switch -c feat/calculator-screen && git branch --show-current && ls app/src/main/java/*/ ; find . -path ./build -prune -o -name "*.kt" -print | grep -v build/ | head -50
+
+TOOL RESULT:
+Switched to a new branch 'feat/calculator-screen'
+feat/calculator-screen
+
+Kotlin sources found under app/src/main/java/com/example/calcajani/ (MainActivity.kt, domain/*, ui/calculator/* including CalculatorScreen.kt, CalculatorComponents.kt, CalculatorViewModel.kt, CalculatorUiState.kt, ui/theme/*) and app/src/test/java/com/example/calcajani/ (domain and ui/calculator tests).
+
+TOOL: Bash: grep -n "^#" docs/architecture-plan.md; grep -n -i "MainActivity|CalculatorScreen|collectAsStateWithLifecycle" docs/architecture-plan.md
+
+TOOL RESULT: Plan sections 4.2, 4.3 and 5 cover the ViewModel, the stateful screen, MainActivity, and the no-Hilt decision (§4.3: `CalculatorScreen` collects with `collectAsStateWithLifecycle()` and renders `CalculatorContent(uiState, viewModel::onAction)`; `MainActivity` hosts only `CalculatorScreen()` with no nested `Scaffold`; §5: constructor injection with default arguments and `viewModel { CalculatorViewModel() }`).
+
+TOOL: Bash: sed -n '223,311p' docs/architecture-plan.md; sed -n '312,320p' docs/architecture-plan.md; sed -n '355,375p' docs/architecture-plan.md
+
+TOOL RESULT: Plan sections 4 (state, ViewModel, Compose and keypad), 5 (DI) and 8.1 (decisions D1–D14) read in full.
+
+CLAUDE: T7 is a UI task, so android-dev also gets the pastel UI reference. I'm handing the task to android-dev now.
+
+TOOL: Agent (android-dev): "T7 develop: screen wiring + MainActivity"
+Prompt: You are implementing task T7 in the Android project at /Users/moran/Dev/Android/Calcajani (package com.example.calcajani). The git branch `feat/calculator-screen` is already checked out. Do NOT switch branches, commit, or push.
+
+Follow these skills strictly: `.claude/skills/android-architecture/SKILL.md` and `.claude/skills/android-compose-ui/SKILL.md`. This is a UI task, so also read `docs/references/pastel-ui-reference.md` and follow it.
+
+Project rules (CLAUDE.md): Kotlin, Jetpack Compose + Material 3, MVVM, StateFlow. No Hilt. Keep the code lean.
+
+## Task T7 (from docs/tasks.md)
+- Touches: `ui/calculator/CalculatorScreen.kt` (adds the stateful `CalculatorScreen`), `MainActivity.kt`
+- Depends on: T6 (already done; `CalculatorContent` exists in CalculatorScreen.kt and must stay stateless)
+- Acceptance:
+  - `CalculatorScreen(viewModel = viewModel { CalculatorViewModel() })` collects with `collectAsStateWithLifecycle()`, never `collectAsState()`, and passes `viewModel::onAction` to `CalculatorContent`.
+  - `MainActivity` keeps `enableEdgeToEdge()`, removes the template `Scaffold`, `Greeting` and `GreetingPreview`, and hosts `CalcajaniTheme { CalculatorScreen() }`.
+  - State survives rotation.
+  - Manual check on a phone emulator (you cannot do this here; just make sure the code supports it; note it as not verified).
+  - The `⌫` glyph renders. If it doesn't, switch to an inline vector drawable. (Check whether the existing key labels already use the glyph; if you cannot verify rendering, say so in your report.)
+- Tests: all existing unit tests must still pass. Do not write new tests (android-qa does that). Instrumented tests are optional and out of scope.
+
+## Plan sections that apply (docs/architecture-plan.md §4.2, §4.3, §5)
+- ViewModel: `class CalculatorViewModel(private val engine: CalculatorEngine = CalculatorEngine(), private val formatter: DisplayFormatter = DisplayFormatter()) : ViewModel()`, exposes `uiState: StateFlow<CalculatorUiState>` and `fun onAction(action: CalculatorAction)`.
+- `CalculatorScreen(viewModel: CalculatorViewModel = viewModel { CalculatorViewModel() })` collects state with `collectAsStateWithLifecycle()` and renders `CalculatorContent(uiState, viewModel::onAction)`. The ViewModel is never passed to children.
+- `CalculatorContent` is stateless and wrapped in `Scaffold`. It applies `paddingValues` to its root.
+- `MainActivity` hosts only `CalculatorScreen()`, with no nested `Scaffold`. It keeps `enableEdgeToEdge()`.
+- No Hilt, no dispatchers, no Channel, no LiveData.
+- §5: plain constructor injection with default arguments, plus `viewModel { CalculatorViewModel() }` from `lifecycle-viewmodel-compose`.
+
+## Steps
+1. Read the current `MainActivity.kt` and `ui/calculator/CalculatorScreen.kt`, and check `app/build.gradle.kts` for the `lifecycle-runtime-compose` and `lifecycle-viewmodel-compose` dependencies. Add them via the version catalog only if they are missing, and say so in your report. Only do that if they are truly missing.
+2. Add the stateful `CalculatorScreen` to `CalculatorScreen.kt`, keeping the existing stateless `CalculatorContent`. Use `collectAsStateWithLifecycle()`.
+3. Update `MainActivity.kt`: keep `enableEdgeToEdge()`, remove the template Scaffold, `Greeting` and `GreetingPreview`, and set content to `CalcajaniTheme { CalculatorScreen() }`.
+4. Scope: only edit the files in "Touches" (plus the build files only if a dependency is missing). If you need anything else, report it instead of editing.
+5. Run `./gradlew assembleDebug` and `./gradlew testDebugUnitTest` yourself to check that they build and pass. Report the output summary.
+
+## Report back (concise)
+- Files changed, and a one-line summary of each change.
+- Any deviation from the plan, and why.
+- Build and unit-test results (pass/fail, test counts).
+- Anything you could not verify (for example, the ⌫ glyph rendering or the emulator checks).
+
+CLAUDE: I launched a second `android-dev` agent by mistake with a placeholder prompt. I'm stopping it now so it doesn't touch the files. The real `android-dev` agent (a8d90ce7c5f811180) is still running. The stray placeholder agent was stopped before it did any work. I'll wait for the development agent's report before starting the QA step.
+
+TOOL: TaskStop: a7bc84dc4fc17d3ba
+
+TOOL RESULT: Successfully stopped task: a7bc84dc4fc17d3ba (T7 develop: screen wiring + MainActivity).
+
+AGENT android-dev: [Subagent hand-back] T7 is implemented. `assembleDebug` and `testDebugUnitTest` both pass (206 tests, 0 failures). I made no commits and did not switch branches.
+
+Files changed:
+- app/src/main/java/com/example/calcajani/ui/calculator/CalculatorScreen.kt: added the stateful `CalculatorScreen(viewModel = viewModel { CalculatorViewModel() })`. It collects `uiState` with `collectAsStateWithLifecycle()` and passes `viewModel::onAction` to `CalculatorContent`. I also added the three imports it needs. `CalculatorContent` is unchanged and still stateless.
+- app/src/main/java/com/example/calcajani/MainActivity.kt: keeps `enableEdgeToEdge()` and now hosts only `CalcajaniTheme { CalculatorScreen() }`. The template `Scaffold`, `Greeting` and `GreetingPreview` are removed, along with their unused imports.
+
+Dependencies: `lifecycle-runtime-compose` and `lifecycle-viewmodel-compose` were already in `app/build.gradle.kts` and the version catalog, so I changed no build files.
+
+Deviations from the plan: none.
+
+Not verified:
+- Rotation and emulator check: I could not run an emulator. State should survive rotation because the ViewModel is created through `viewModel {}` in the activity's ViewModelStore. I did not confirm that on a device.
+- `⌫` glyph: the existing key label already uses it, at `ui/calculator/CalculatorComponents.kt:133`. I could not check how it renders, so please look at it on the emulator. If it renders as a missing-glyph box, switch it to an inline vector drawable.
+
+CLAUDE: The development step is done and in scope. Only `MainActivity.kt` and `CalculatorScreen.kt` changed. Starting quality-loop iteration 1 with `android-qa`.
+
+TOOL: Bash: git status --short && git diff --stat
+
+TOOL RESULT:
+ M app/src/main/java/com/example/calcajani/MainActivity.kt
+ M app/src/main/java/com/example/calcajani/ui/calculator/CalculatorScreen.kt
+ .../java/com/example/calcajani/MainActivity.kt     | 31 ++--------------------
+ .../calcajani/ui/calculator/CalculatorScreen.kt    | 15 +++++++++++
+ 2 files changed, 17 insertions(+), 29 deletions(-)
+
+TOOL: Agent (android-qa): "T7 QA iteration 1: tests and gradle"
+Prompt: You are the QA step for task T7 in the Android project at /Users/moran/Dev/Android/Calcajani (package com.example.calcajani). Branch `feat/calculator-screen` is checked out. Do NOT switch branches, commit, push, or edit production code under app/src/main.
+
+Follow `.claude/skills/android-review-qa/SKILL.md` for test standards.
+
+## What changed (uncommitted, `git diff` shows it)
+- `app/src/main/java/com/example/calcajani/ui/calculator/CalculatorScreen.kt`: added a stateful `CalculatorScreen(viewModel: CalculatorViewModel = viewModel { CalculatorViewModel() })` that uses `collectAsStateWithLifecycle()` and passes `viewModel::onAction` to the existing stateless `CalculatorContent`.
+- `app/src/main/java/com/example/calcajani/MainActivity.kt`: hosts only `CalcajaniTheme { CalculatorScreen() }`, keeps `enableEdgeToEdge()`, and removes the template Scaffold, Greeting and GreetingPreview.
+
+## Task T7 test requirements
+"Tests: all existing unit tests pass. Optional, not a gate: a CalculatorScreenTest instrumented test for `2 + 3 =`." So no new unit tests are mandated. Instrumented tests are out of scope (do not write them).
+
+## Your steps
+1. Read the `git diff` above. Decide whether the change contains any pure logic that is not already covered by unit tests. Wiring-only Compose code is normally not unit-tested here. Add a unit test ONLY if you find real testable logic, and keep it minimal. Do not add tests for Android framework wiring.
+2. Run `./gradlew testDebugUnitTest` and `./gradlew assembleDebug` from the project root. Both must pass: zero failing and zero erroring tests, and a successful build.
+3. If something fails, report the full failure output to me. Do not attempt production fixes yourself.
+
+## Report back (concise)
+- Whether you added or changed any test files (list them), and why or why not.
+- `testDebugUnitTest` result with test counts (total, failures, errors, skipped), e.g. from build/test-results XML.
+- `assembleDebug` result.
+- Any failure output, verbatim.
+
+CLAUDE: QA is running. I'm waiting on `android-qa` to finish the Gradle test and build run before the review step.
+
+AGENT android-qa: [Subagent hand-back] T7 QA result: all checks pass, and I added no test files.
+
+Test files: I added and changed none. The diff is wiring only. The new `CalculatorScreen` collects `uiState` with `collectAsStateWithLifecycle()`, creates the ViewModel through `viewModel { CalculatorViewModel() }`, and passes `viewModel::onAction` to `CalculatorContent`. `MainActivity` now just hosts `CalcajaniTheme { CalculatorScreen() }`, and the template Greeting code is removed. There is no new pure logic. The ViewModel and the content layer already have unit tests. The optional instrumented `CalculatorScreenTest` was out of scope.
+
+`./gradlew testDebugUnitTest`: BUILD SUCCESSFUL. The first run was fully UP-TO-DATE. I re-ran with `cleanTestDebugUnitTest`, and the task came from the build cache (`FROM-CACHE`). The counts below come from the XML files in `app/build/test-results/testDebugUnitTest`:
+- total: 206
+- failures: 0
+- errors: 0
+- skipped: 0
+
+`./gradlew assembleDebug`: BUILD SUCCESSFUL, so the project compiles with the new wiring.
+
+Failure output: none.
+
+CLAUDE: QA's report says the test run came from the build cache. I'll re-run the test suite without the cache myself before sending anything to review.
+
+TOOL: Bash: ./gradlew cleanTestDebugUnitTest testDebugUnitTest assembleDebug --no-build-cache (log in scratchpad)
+
+TOOL RESULT:
+exit=0
+BUILD SUCCESSFUL in 821ms
+44 actionable tasks: 2 executed, 42 up-to-date
+tests 206 failures 0 errors 0 skipped 0
+
+CLAUDE: Independent re-run confirmed: 206 tests, 0 failures, 0 errors, 0 skipped, and the build passed. Moving to iteration 1 review.
+
+TOOL: Agent (android-reviewer): "T7 review iteration 1: read-only audit"
+Prompt: You are the read-only code reviewer for task T7 in the Android project at /Users/moran/Dev/Android/Calcajani (package com.example.calcajani). Branch `feat/calculator-screen`. You MUST NOT edit files, commit, switch branches, or run Gradle. Use only read-only commands (git diff, git show, git ls-files, grep, and reading files).
+
+## Audit against
+- `.claude/skills/android-review-qa/SKILL.md` (review checklist and anti-patterns list)
+- `.claude/skills/android-architecture/SKILL.md`
+- `.claude/skills/android-compose-ui/SKILL.md`
+- `docs/architecture-plan.md` §4.2, §4.3, §5 (ViewModel, Compose screen, DI rules) and `docs/references/pastel-ui-reference.md` for UI rules
+
+## Change set
+1. Tracked changes: run `git diff calcajani-dev`. Also read the FULL current content of each changed file, not only the diff:
+   - app/src/main/java/com/example/calcajani/MainActivity.kt
+   - app/src/main/java/com/example/calcajani/ui/calculator/CalculatorScreen.kt
+2. New files: run `git ls-files --others --exclude-standard`. Read each one in full. (Expected: none.)
+3. Context you may read: the other files in app/src/main/java/com/example/calcajani/ (for example CalculatorViewModel.kt and CalculatorComponents.kt), but findings must be about the change set. Pre-existing issues outside the change set are not findings for this audit. If you notice one, mention it separately under "Out of scope" without counting it.
+
+## Task T7 acceptance (what the change must satisfy)
+- `CalculatorScreen(viewModel = viewModel { CalculatorViewModel() })` collects with `collectAsStateWithLifecycle()`, never `collectAsState()`, and passes `viewModel::onAction` to `CalculatorContent`.
+- The ViewModel must never be passed to child Composables.
+- `MainActivity` keeps `enableEdgeToEdge()`, removes the template Scaffold, `Greeting` and `GreetingPreview`, and hosts `CalcajaniTheme { CalculatorScreen() }`.
+- `CalculatorContent` stays stateless and applies `paddingValues` to its root from its Scaffold.
+- No Android imports under `domain/`, no Double or Float for math, no `collectAsState(`, no hard-coded colours outside CalcColors.kt, no hex colours in composables.
+
+## Severity levels (report every finding at exactly one)
+- **CRITICAL**: crashes, data loss, `Double` or `Float` used for math, Android imports in `domain/`, `collectAsState()`, unhandled exceptions.
+- **MAJOR**: missing unit tests for edge cases, a `ViewModel` passed to child Composables, missing `Scaffold` insets, hard-coded colours that break dark mode.
+- **MINOR**: naming, redundant modifiers, missing `@Preview`, formatting polish.
+- **NIT**: purely cosmetic and below MINOR, such as typos in comments or KDoc, import order, blank lines, trailing whitespace.
+
+Each finding must cite `file:line`. Be strict and specific. Do not report speculative issues. If a rule is satisfied, you need not mention it.
+
+## Output format
+1. A list of findings, grouped by severity (CRITICAL, MAJOR, MINOR, NIT). Each entry: `[SEVERITY] file:line - problem - why it matters - suggested fix`.
+2. A final count line: `CRITICAL: n | MAJOR: n | MINOR: n | NIT: n | TOTAL: n`.
+3. "Out of scope" notes, if any, kept separate and not counted.
+
+CLAUDE: The review for iteration 1 is running. I'll decide the next step when its findings come back.
+
+AGENT android-reviewer: [Subagent hand-back] T7 Code Review: `feat/calculator-screen` compared with `calcajani-dev`
+
+Verdict: APPROVED. I found no CRITICAL, MAJOR, MINOR or NIT issues in the change set. It is ready for a PR.
+
+What I reviewed (read-only; no edits, no Gradle runs):
+- `git diff calcajani-dev`, which changes two files: MainActivity.kt and ui/calculator/CalculatorScreen.kt.
+- `git ls-files --others --exclude-standard` returned no untracked files.
+- I read both changed files in full, plus `CalculatorViewModel.kt` for context.
+- I checked the change against the three skill files and §4.2, §4.3 and §5 of `docs/architecture-plan.md`.
+
+Acceptance checks, all passing:
+- Screen wiring: `CalculatorScreen.kt:25-34` creates the ViewModel with `viewModel { CalculatorViewModel() }` (line 26), as §5 requires (no Hilt). It collects state with `collectAsStateWithLifecycle()` (line 28). It calls `CalculatorContent(uiState = uiState, onAction = viewModel::onAction)` (lines 30-33). No `collectAsState(` appears anywhere in the change set.
+- ViewModel stays in the screen: it is used only in `CalculatorScreen`. `CalculatorContent` (lines 37-41) takes only `uiState`, `onAction` and `modifier`, and nothing passes the ViewModel to a child.
+- `CalculatorContent` stays stateless: it holds no `remember` state and the diff does not change it. Its Scaffold applies `paddingValues` to its root (`BoxWithConstraints`, line 48).
+- Activity: `MainActivity.kt:13` keeps `enableEdgeToEdge()`. Lines 15-17 host only `CalcajaniTheme { CalculatorScreen() }`. The template `Scaffold`, `Greeting` and `GreetingPreview` are removed, and so are their now-unused imports. `grep` finds no leftover `Greeting` references anywhere under `app/src`. There is no nested Scaffold.
+- Imports: the new imports (`getValue`, `collectAsStateWithLifecycle`, `viewModel`) are all used.
+- Dependencies: `lifecycle-runtime-compose` and `lifecycle-viewmodel-compose` are already in `app/build.gradle.kts:48-49` (lifecycle 2.11.1), so the new imports resolve without a build change.
+- Forbidden patterns: the change set adds no `Double`/`Float` maths, no hex or hard-coded colours, no `domain/` changes, and no `Channel` or `init {}`.
+
+Findings by severity: none.
+
+CRITICAL: 0 | MAJOR: 0 | MINOR: 0 | NIT: 0 | TOTAL: 0
+
+Out of scope (observation only, not counted):
+- `CalculatorScreen` (`CalculatorScreen.kt:25-27`) has no `modifier: Modifier = Modifier` parameter. Compose API guidelines suggest one for public composables that emit UI. However, the exact signature in plan §4.3 and the T7 acceptance criteria leaves it out, and this is the only screen in a single-screen app. So the change follows the spec and this is not a defect. Add it only if the screen is ever embedded or navigated to.
+
+CLAUDE: Iteration 1 review found zero findings across all severities, so the loop ends here with no fixes needed. Moving to step 4: updating the task checkbox and committing.
+
+TOOL: Bash: sed -i (tick T7 checkbox in docs/tasks.md) && git diff --stat && git status --short && git diff docs/tasks.md
+
+TOOL RESULT:
+ docs/tasks.md | 2 +-
+ -[ ] **T7 – Screen wiring and MainActivity**
+ +[x] **T7 – Screen wiring and MainActivity**
+
+TOOL: Bash: git add -A && git commit (message: feat(ui): wire CalculatorScreen to ViewModel and host it in MainActivity (T7))
+
+TOOL RESULT:
+e0df5bf feat(ui): wire CalculatorScreen to ViewModel and host it in MainActivity (T7)
+ 3 files changed, 18 insertions(+), 30 deletions(-)
+
+CLAUDE: T7 is committed on `feat/calculator-screen` as `e0df5bf`. Nothing was pushed or opened as a PR.
+
+Build and tests:
+- `./gradlew testDebugUnitTest`: BUILD SUCCESSFUL. 206 tests, 0 failures, 0 errors, 0 skipped. QA's first run came from the build cache, so I re-ran it with `cleanTestDebugUnitTest --no-build-cache` and got the same counts.
+- `./gradlew assembleDebug`: BUILD SUCCESSFUL.
+- No new tests were added. The task's Tests section only requires existing tests to pass, and the new code is wiring with no pure logic.
+
+Quality loop: 1 of 3 iterations
+- Iteration 1: CRITICAL 0, MAJOR 0, MINOR 0, NIT 0, total 0. The loop stopped at zero findings, so no fixes were needed.
+- One out-of-scope observation, not counted: `CalculatorScreen` has no `modifier` parameter. The plan's signature leaves it out, so I did not change it.
+
+What changed:
+- `ui/calculator/CalculatorScreen.kt`: added the stateful `CalculatorScreen`. It uses `viewModel { CalculatorViewModel() }`, `collectAsStateWithLifecycle()`, and passes `viewModel::onAction` to the unchanged stateless `CalculatorContent`.
+- `MainActivity.kt`: keeps `enableEdgeToEdge()` and hosts only `CalcajaniTheme { CalculatorScreen() }`. The template Scaffold, `Greeting` and `GreetingPreview` are removed.
+- `docs/tasks.md`: T7 checkbox changed to `[x]`.
+
+Task status:
+- I marked T7 done because the run-task rule only blocks on CRITICAL or MAJOR findings, and there are none. That rule does not cover the device checks in the acceptance list, which are not done:
+  - the manual phone-emulator run in portrait and landscape (`12.5 + 3 × 2 = 18.5`, `5 ÷ 0`, `±` on a result, a 30-token expression, 48 dp keys, landscape scrolling);
+  - the `⌫` glyph rendering check. If it shows as a box, the fix is an inline vector drawable.
+  - Rotation survival is also unverified on a device.
+- If you want the checkbox to mean "fully accepted", change it back to `[ ]` until the device checks pass.
+
+Other notes:
+- I launched a second `android-dev` agent by mistake with a placeholder prompt. I stopped it before it did anything, and `git status` showed only the two expected files.
+- The commit has the Co-Authored-By line from the attribution rule. No push, no PR.
+
+USER: push it
+
+CLAUDE: Pushing `feat/calculator-screen` to origin.
+
+TOOL: Bash: git push -u origin feat/calculator-screen
+
+TOOL RESULT:
+Everything up-to-date
+branch 'feat/calculator-screen' set up to track 'origin/feat/calculator-screen'.
+
+TOOL: Bash: git rev-parse HEAD origin/feat/calculator-screen
+
+TOOL RESULT:
+e0df5bfd1e2ae365473918489cd637142666a675
+e0df5bfd1e2ae365473918489cd637142666a675
+
+CLAUDE: Pushed. `origin/feat/calculator-screen` now points at `e0df5bf`, the same commit as local HEAD, and the branch tracks it.
+
+Git reported "Everything up-to-date", which means the remote already had this commit when I pushed, so nothing new was uploaded. I did not check whether the branch existed on the remote before this session.
+
+I did not open a PR. Say if you want one.
+
+USER: <command-message>log-task</command-message>
+<command-name>/log-task</command-name>
+<command-args>T7</command-args>
+Create a transcript for task **T7** and commit it on the current branch.
+
+## What the file is
+A single plain-text file, `docs/logs/T7-transcript.txt`, containing every prompt and every piece of model feedback in this session, from the beginning to the end, in the order they happened. It is a transcript, not a summary.
+
+## 1. Write the file
+- Start from the first user message of this session and go to the last one before this command.
+- Include, in order:
+  - Every user message, copied exactly as written (including the expanded text of slash commands such as `/run-task`), labelled `USER:`.
+  - Every model response and feedback message, labelled `CLAUDE:`, copied as written. This includes the summaries and answers shown to the user.
+  - Sub-agent reports that came back to this session, labelled `AGENT <name>:`, copied as written.
+  - Tool calls and their results that are shown to the user (for example test runs and their outcome), labelled `TOOL:`, with the command and the output that matters.
+- Do not paraphrase, shorten, reorder or fix typos. Do not add commentary inside the transcript.
+- Do not include content from the file itself beyond what the messages show.
+- Plain text only: no markdown headings or block quotes.
+
+## 2. Commit only the transcript
+- Stage the file: `git add docs/logs/T7-transcript.txt`.
+- Commit only that path, so other staged files are left out:
+  `git commit -m "docs: add session transcript for T7" -- docs/logs/T7-transcript.txt`
+- Do not push.
+
+## 3. Report
+Give the commit hash and the transcript path.
+
+CLAUDE: I already opened one earlier log, which I shouldn't have. I won't open any more. I'm reading "T7" as the task ID and treating the rest of the argument as a note, so the file is `docs/logs/T7-transcript.txt`, matching your earlier command. The spaces in the requested name would be awkward to commit, so tell me if you want that exact name.
