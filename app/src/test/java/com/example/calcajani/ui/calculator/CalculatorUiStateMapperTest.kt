@@ -118,6 +118,24 @@ class CalculatorUiStateMapperTest {
     }
 
     @Test
+    fun `failed shows a nonzero final operand rather than the zero fallback`() {
+        val input = CalculatorInput.Failed(
+            expression = listOf(
+                NumberToken("999999999999999"),
+                Operator(MathOperator.Multiply),
+                NumberToken("2"),
+            ),
+            error = CalculatorError.Overflow,
+        )
+
+        val state = input.toUiState()
+
+        assertEquals("2", state.displayValue)
+        assertEquals("999999999999999 × 2 =", state.expression)
+        assertEquals(CalculatorError.Overflow, state.error)
+    }
+
+    @Test
     fun `failed with no number token falls back to display 0`() {
         val input = CalculatorInput.Failed(emptyList(), CalculatorError.InvalidExpression)
 
