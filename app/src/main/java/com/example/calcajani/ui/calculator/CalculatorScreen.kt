@@ -75,6 +75,10 @@ private fun MidLightPreview() = ContentPreview(previewStates[1], dark = false)
 @Composable
 private fun MidDarkPreview() = ContentPreview(previewStates[1], dark = true)
 
+@Preview(showBackground = true, locale = "ar", name = "Calculator RTL (ar)")
+@Composable
+private fun RtlPreview() = ContentPreview(previewStates[1], dark = false)
+
 @Preview(showBackground = true, name = "Long number light")
 @Composable
 private fun LongLightPreview() = ContentPreview(previewStates[2], dark = false)
