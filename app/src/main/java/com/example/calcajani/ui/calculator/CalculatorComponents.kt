@@ -453,11 +453,11 @@ fun PlasticKeypad(
 
 // region Display
 
-/** Value-line font size by character count: <= 9 chars 60 sp, <= 13 chars 44 sp, else 32 sp. */
+/** Value-line font size by character count: <= 9 chars 56 sp, <= 13 chars 40 sp, else 28 sp. */
 fun displayTextSizeFor(charCount: Int): TextUnit = when {
-    charCount <= 9 -> 60.sp
-    charCount <= 13 -> 44.sp
-    else -> 32.sp
+    charCount <= 9 -> 56.sp
+    charCount <= 13 -> 40.sp
+    else -> 28.sp
 }
 
 @StringRes

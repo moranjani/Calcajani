@@ -273,7 +273,7 @@ class CalculatorViewModel(
 **Display (`CalculatorDisplay`, in `CalculatorComponents.kt`)**
 - Expression line: `titleLarge`, `onSurfaceVariant`, `maxLines = 1`, `softWrap = false`.
 - Value line: `displayLarge`, `maxLines = 1`, `softWrap = false`. It is a polite live region (`Modifier.semantics { liveRegion = LiveRegionMode.Polite }`), so TalkBack announces results.
-- Font size is picked by the value's character count, with no `autoSize`. Thresholds, tuned on device: up to 9 characters at 60 sp, up to 13 at 44 sp, and anything longer at 32 sp. The maximum is 18 characters.
+- Font size is picked by the value's character count, with no `autoSize`. Thresholds (tune on device): up to 9 characters at 56 sp, up to 13 at 40 sp, and anything longer at 28 sp. The maximum is 18 characters.
 - When `error` is set, the value line shows the error message in `colorScheme.error`.
 - Spacing: 12 dp between the expression and the value line, and 32 dp between the display and the keypad. The display takes its natural height and sits directly above the keypad; spare height goes above it.
 
