@@ -311,20 +311,14 @@ fun PlasticKey(
 }
 
 /**
- * Full keypad. Rows share the available height (each at least 48 dp); if that does not
- * fit, the keypad scrolls vertically instead of shrinking keys. Likewise, below the minimum
- * width ([KEYPAD_COLUMNS] keys of 48 dp plus gaps) it scrolls horizontally.
- *
- * Must be given bounded constraints. In a Column, give it `Modifier.weight(1f)`.
+ * Full keypad. Sizes to min(rows, max height). Keys are square when they fit, shrink toward 48 dp
+ * when the height is short, and scroll only below 48 dp. In a Column, use
+ * `Modifier.weight(1f, fill = false)`. Below the minimum width ([KEYPAD_COLUMNS] keys of 48 dp
+ * plus gaps) it scrolls horizontally.
  *
  * The fit/scroll decision is made in whole pixels, after the gaps are rounded the way layout
- * rounds them, so every row and column is at least 48 dp on screen.
- *
- * When the keys fit, rows use `weight(1f)` so the layout divides the pixels exactly and
- * nothing is clipped; the vertical scroll is present but disabled. When they do not fit, rows
- * get a fixed minimum height inside an enabled vertical scroll. Weights only share out the
- * height the Column is given, which is the viewport, so they cannot make the content taller
- * than the screen. A fixed height is what lets the content scroll.
+ * rounds them, so every row and column is at least 48 dp on screen. Scroll containers delay press
+ * feedback, so each scroll is enabled only when the keypad overflows.
  */
 @Composable
 fun PlasticKeypad(
@@ -337,42 +331,48 @@ fun PlasticKeypad(
         // Round up so a key is never below 48 dp; gaps round as Arrangement.spacedBy rounds them.
         val minKeyPx = ceil(with(density) { MinKeySize.toPx() }).toInt()
         val gapPx = with(density) { KeyGap.roundToPx() }
-        // Integer division floors, which is the smallest size weighted layout can hand out.
-        val fitKeyHeightPx = (constraints.maxHeight - gapPx * (rowCount - 1)) / rowCount
         val fitKeyWidthPx = (constraints.maxWidth - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
-        // Scroll containers delay press feedback, so enable them only when the keypad overflows.
-        val scrollsVertically = fitKeyHeightPx < minKeyPx
         val scrollsHorizontally = fitKeyWidthPx < minKeyPx
-        val minKeyDp = with(density) { minKeyPx.toDp() }
         val minWidthPx = minKeyPx * KEYPAD_COLUMNS + gapPx * (KEYPAD_COLUMNS - 1)
         val keypadWidthPx = if (scrollsHorizontally) minWidthPx else constraints.maxWidth
         // One shared column width for every row, so the bottom row lines up with the rows above.
         // A key spanning N columns is N column widths plus the N-1 gaps between them.
         val columnWidthPx = (keypadWidthPx - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
+        // Square keys (row height = column width) shrink to fit a bounded height, but never go
+        // below the minimum. Integer division floors, the smallest size layout could hand out.
+        val fitRowPx = if (constraints.hasBoundedHeight) {
+            (constraints.maxHeight - gapPx * (rowCount - 1)) / rowCount
+        } else {
+            Int.MAX_VALUE
+        }
+        val rowHeightPx = maxOf(minKeyPx, minOf(columnWidthPx, fitRowPx))
+        val contentHeightPx = rowHeightPx * rowCount + gapPx * (rowCount - 1)
+        // Scroll only when rows of the minimum height do not fit.
+        val scrollsVertically = fitRowPx < minKeyPx
+        val keypadHeight = with(density) {
+            if (constraints.hasBoundedHeight) {
+                minOf(contentHeightPx, constraints.maxHeight).toDp()
+            } else {
+                contentHeightPx.toDp()
+            }
+        }
+        val rowHeight = with(density) { rowHeightPx.toDp() }
         val keypadWidth = with(density) { keypadWidthPx.toDp() }
 
-        // Order matters: fillMaxSize() must come first. It sets the Column's minimum height, and
-        // the weighted rows share exactly that height. verticalScroll measures its child with an
-        // unbounded max height even when disabled, so if fillMaxSize() came after the scroll
-        // modifiers the minimum would drop to 0 and the weighted rows would collapse.
+        // The size modifiers come first: they give the Column its viewport (full width, and the
+        // rows' height or the cap). The scroll modifiers come after them, since they measure
+        // their child with unbounded max constraints.
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .height(keypadHeight)
                 .horizontalScroll(rememberScrollState(), enabled = scrollsHorizontally)
                 .verticalScroll(rememberScrollState(), enabled = scrollsVertically),
             verticalArrangement = Arrangement.spacedBy(KeyGap),
         ) {
             CalculatorKeyRows.forEach { row ->
                 Row(
-                    modifier = Modifier
-                        .width(keypadWidth)
-                        .then(
-                            if (scrollsVertically) {
-                                Modifier.height(minKeyDp)
-                            } else {
-                                Modifier.weight(1f)
-                            },
-                        ),
+                    modifier = Modifier.width(keypadWidth).height(rowHeight),
                     horizontalArrangement = Arrangement.spacedBy(KeyGap),
                 ) {
                     row.forEach { key ->
@@ -400,11 +400,11 @@ fun PlasticKeypad(
 
 // region Display
 
-/** Value-line font size by character count: <= 9 chars 56 sp, <= 13 chars 40 sp, else 28 sp. */
+/** Value-line font size by character count: <= 9 chars 60 sp, <= 13 chars 44 sp, else 32 sp. */
 fun displayTextSizeFor(charCount: Int): TextUnit = when {
-    charCount <= 9 -> 56.sp
-    charCount <= 13 -> 40.sp
-    else -> 28.sp
+    charCount <= 9 -> 60.sp
+    charCount <= 13 -> 44.sp
+    else -> 32.sp
 }
 
 @StringRes
@@ -451,11 +451,12 @@ fun CalculatorDisplay(
         Column(
             // Defensive: keeps any overflow inside the capped display from drawing over the keypad.
             modifier = modifier.fillMaxWidth().clipToBounds(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.End,
         ) {
             EndPinnedText(
                 text = expression,
-                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                style = MaterialTheme.typography.titleLarge.copy(textDirection = TextDirection.Ltr),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 // The value line has priority: it is measured first, up to the cap. The expression
                 // gets what is left (and is clipped) if a height cap leaves too little.

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,23 +33,25 @@ fun CalculatorContent(
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            val displayMaxHeight = maxHeight * 0.4f
+            // Read outside the Column: maxHeight is not callable from the Column's scope.
+            val displayMaxHeight = maxHeight * 0.5f
+            // Everything is stacked at the bottom, so spare height ends up above the display text.
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(32.dp, Alignment.Bottom),
             ) {
-                // The display takes its natural height, capped at 40% of the content area so a tall
-                // display (large font scale, short window) can never push the keypad to zero
-                // height. The keypad takes the rest and scrolls internally if keys don't fit.
+                // The display is measured first at its natural height, so its value line normally
+                // is not cut off. The 50% cap guards extreme cases so the keypad keeps room.
                 CalculatorDisplay(
                     expression = uiState.expression,
                     displayValue = uiState.displayValue,
                     error = uiState.error,
                     modifier = Modifier.heightIn(max = displayMaxHeight),
                 )
-                // The keypad is always LTR: the key order is fixed and must not mirror under RTL.
+                // The keypad gets what is left: its square natural height, or less (it then
+                // scrolls). It is always LTR: the key order is fixed and must not mirror under RTL.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f))
+                    PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f, fill = false))
                 }
             }
         }
@@ -100,7 +103,7 @@ private fun RtlPreview() = ContentPreview(previewStates[1], dark = false)
     heightDp = 320,
     widthDp = 640,
     fontScale = 2f,
-    name = "Capped display (short, large font)",
+    name = "Short window, large font",
 )
 @Composable
 private fun CappedDisplayPreview() = ContentPreview(
