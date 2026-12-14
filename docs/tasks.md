@@ -89,7 +89,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `DisplayTextSizeTest` (JVM): the size thresholds, including the boundaries at 9 and 13 characters.
     - `@Preview` for `CalculatorContent` in light and dark: initial, mid-expression, a 17-character number, and an error.
 
-- [ ] **T7 – Screen wiring and MainActivity**
+- [x] **T7 – Screen wiring and MainActivity**
   - Branch: `feat/calculator-screen`
   - Touches: `ui/calculator/CalculatorScreen.kt` (adds the stateful `CalculatorScreen`), `MainActivity.kt`
   - Depends on: T6
