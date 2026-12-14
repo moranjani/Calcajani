@@ -65,7 +65,7 @@ data class CalculatorKey(
     val action: CalculatorAction,
     val role: KeyRole,
     val testTag: String,
-    @param:StringRes val contentDescription: Int,
+    @param:StringRes val contentDescriptionRes: Int,
     val span: Int = 1,
 )
 
@@ -79,7 +79,7 @@ private fun digitKey(c: Char) = CalculatorKey(
     action = CalculatorAction.Digit(c),
     role = KeyRole.Digit,
     testTag = "btn_$c",
-    contentDescription = digitNames[c - '0'],
+    contentDescriptionRes = digitNames[c - '0'],
     span = if (c == '0') 2 else 1,
 )
 
@@ -92,7 +92,7 @@ private fun operatorKey(
     action = CalculatorAction.Operator(op),
     role = KeyRole.Operator,
     testTag = tag,
-    contentDescription = description,
+    contentDescriptionRes = description,
 )
 
 const val KEYPAD_COLUMNS = 4
@@ -302,8 +302,9 @@ fun PlasticKey(
  *
  * When the keys fit, rows use `weight(1f)` so the layout divides the pixels exactly and
  * nothing is clipped; the vertical scroll is present but disabled. When they do not fit, rows
- * get a fixed 48 dp height inside an enabled vertical scroll, because `weight` needs a bounded
- * height, which an active `verticalScroll` does not provide.
+ * get a fixed minimum height inside an enabled vertical scroll. Weights only share out the
+ * height the Column is given, which is the viewport, so they cannot make the content taller
+ * than the screen. A fixed height is what lets the content scroll.
  */
 @Composable
 fun PlasticKeypad(
@@ -328,9 +329,10 @@ fun PlasticKeypad(
         }
         val keypadWidth = if (scrollsHorizontally) minWidth else maxWidth
 
-        // Order matters: fillMaxSize() must come first. It gives the Column a bounded height, so
-        // the weighted rows get real space while the (disabled) verticalScroll is in the chain.
-        // Moved after the scroll modifiers, the weighted rows would collapse to 0 px.
+        // Order matters: fillMaxSize() must come first. It sets the Column's minimum height, and
+        // the weighted rows share exactly that height. verticalScroll measures its child with an
+        // unbounded max height even when disabled, so if fillMaxSize() came after the scroll
+        // modifiers the minimum would drop to 0 and the weighted rows would collapse.
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -354,7 +356,7 @@ fun PlasticKeypad(
                     row.forEach { key ->
                         PlasticKey(
                             label = key.label,
-                            contentDescription = stringResource(key.contentDescription),
+                            contentDescription = stringResource(key.contentDescriptionRes),
                             onClick = { onAction(key.action) },
                             modifier = Modifier
                                 .weight(key.span.toFloat())

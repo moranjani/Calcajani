@@ -35,16 +35,27 @@ class CalculatorKeyTest {
     @Test
     fun `each digit key maps to its exact digit action`() {
         for (c in '0'..'9') {
-            assertKey("btn_$c", c.toString(), CalculatorAction.Digit(c), KeyRole.Digit, span = if (c == '0') 2 else 1)
+            assertKey(
+                "btn_$c", c.toString(), CalculatorAction.Digit(c), KeyRole.Digit,
+                span = if (c == '0') 2 else 1,
+            )
         }
     }
 
     @Test
     fun `operator keys map to their math operators`() {
         assertKey("btn_add", "+", CalculatorAction.Operator(MathOperator.Add), KeyRole.Operator)
-        assertKey("btn_subtract", "−", CalculatorAction.Operator(MathOperator.Subtract), KeyRole.Operator)
-        assertKey("btn_multiply", "×", CalculatorAction.Operator(MathOperator.Multiply), KeyRole.Operator)
-        assertKey("btn_divide", "÷", CalculatorAction.Operator(MathOperator.Divide), KeyRole.Operator)
+        assertKey(
+            "btn_subtract", "−",
+            CalculatorAction.Operator(MathOperator.Subtract), KeyRole.Operator,
+        )
+        assertKey(
+            "btn_multiply", "×",
+            CalculatorAction.Operator(MathOperator.Multiply), KeyRole.Operator,
+        )
+        assertKey(
+            "btn_divide", "÷", CalculatorAction.Operator(MathOperator.Divide), KeyRole.Operator,
+        )
     }
 
     @Test
@@ -70,7 +81,9 @@ class CalculatorKeyTest {
         )
 
         assertEquals(expected.keys, byTag.keys)
-        expected.forEach { (tag, res) -> assertEquals("description of $tag", res, key(tag).contentDescription) }
+        expected.forEach { (tag, res) ->
+            assertEquals("description of $tag", res, key(tag).contentDescriptionRes)
+        }
         assertEquals(19, expected.values.toSet().size)
     }
 
