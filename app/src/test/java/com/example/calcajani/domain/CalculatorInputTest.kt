@@ -263,8 +263,44 @@ class CalculatorInputTest {
 
     // region Token cap
 
+    /** Builds a keypad-reachable state ending in a number by key transitions. Use odd [tokenCount] only. */
+    private fun keypadExpression(tokenCount: Int): CalculatorInput {
+        var input = empty().type("1")
+        while ((input as CalculatorInput.Editing).tokens.size < tokenCount) {
+            input = input.appendOperator(MathOperator.Add).appendDigit('1')
+        }
+        assertEquals(tokenCount, (input as CalculatorInput.Editing).tokens.size)
+        return input
+    }
+
+    private fun reachCap(): CalculatorInput.Editing {
+        val atCap = keypadExpression(29).appendOperator(MathOperator.Add) as CalculatorInput.Editing
+        assertEquals(30, atCap.tokens.size)
+        return atCap
+    }
+
     @Test
-    fun `new operator is ignored at 30 tokens`() {
+    fun `operator is accepted at 29 tokens and reaches the cap`() {
+        val atCap = reachCap()
+        assertEquals(add, atCap.tokens.last())
+    }
+
+    @Test
+    fun `digit is ignored once an operator reaches the cap`() {
+        val atCap = reachCap()
+        assertEquals(atCap, atCap.appendDigit('1'))
+    }
+
+    @Test
+    fun `operator replaces the last operator at the cap without changing the count`() {
+        val result = reachCap().appendOperator(MathOperator.Subtract) as CalculatorInput.Editing
+        assertEquals(30, result.tokens.size)
+        assertEquals(sub, result.tokens.last())
+    }
+
+    @Test
+    fun `operator is ignored on a hand-built 30-token state ending in a number`() {
+        // The keypad cannot produce this state; the guard is defensive.
         val atCap = CalculatorInput.Editing(alternating(29) + NumberToken("1"))
         assertEquals(30, atCap.tokens.size)
         assertEquals(atCap, atCap.appendOperator(MathOperator.Add))
@@ -282,6 +318,8 @@ class CalculatorInputTest {
         val atCap = CalculatorInput.Editing(alternating(30))
         assertEquals(atCap, atCap.negate())
     }
+
+    // The "current number at 30 tokens" tests use hand-built states: the keypad cannot reach 30 tokens ending in a Number.
 
     @Test
     fun `digit on current number still works at 30 tokens`() {
