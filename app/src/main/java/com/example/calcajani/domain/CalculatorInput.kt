@@ -12,7 +12,7 @@ private val DEFAULT_ENGINE = CalculatorEngine()
  *
  * Digit cap: a number holds at most [CalculatorLimits.MAX_DIGITS] digits. Only digits count (not the sign
  * or the point), and the leading `0` of a fraction counts, so `0.` accepts 14 fractional digits.
- * A carried-forward result may exceed the cap (e.g. 16 characters for a tiny value); it parses fine
+ * A carried-forward result may exceed the cap (e.g. 16 digits for 0.333333333333333); it parses fine
  * but accepts no further digits.
  */
 sealed interface CalculatorInput {
@@ -45,7 +45,8 @@ sealed interface CalculatorInput {
         is Editing -> {
             val last = tokens.lastOrNull()
             when {
-                last is NumberToken -> if ('.' in last.text) this else copy(tokens = tokens.replaceLast(NumberToken(last.text + ".")))
+                last is NumberToken ->
+                    if ('.' in last.text) this else copy(tokens = tokens.replaceLast(NumberToken(last.text + ".")))
                 else -> addToken(NumberToken("0."))
             }
         }
@@ -80,7 +81,10 @@ sealed interface CalculatorInput {
             is Operator -> copy(tokens = tokens.dropLast(1))
             is NumberToken -> {
                 val text = last.text.dropLast(1)
-                copy(tokens = if (text.isEmpty() || text == "-") tokens.dropLast(1) else tokens.replaceLast(NumberToken(text)))
+                copy(
+                    tokens = if (text.isEmpty() || text == "-") tokens.dropLast(1)
+                    else tokens.replaceLast(NumberToken(text)),
+                )
             }
         }
         is Evaluated, is Failed -> Editing()

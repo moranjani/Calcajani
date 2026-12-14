@@ -601,4 +601,27 @@ class CalculatorViewModelTest {
     }
 
     // endregion
+
+    // region Carried-forward result over the digit cap
+
+    @Test
+    fun `over-cap carried result ignores further digits and still evaluates`() {
+        val viewModel = CalculatorViewModel()
+        viewModel.type("1")
+        viewModel.press(div)
+        viewModel.type("3")
+        viewModel.press(CalculatorAction.Equals, add, CalculatorAction.Delete)
+        viewModel.type("5")
+
+        assertEquals("0.333333333333333", viewModel.state.displayValue)
+
+        viewModel.press(add)
+        viewModel.type("1")
+        viewModel.press(CalculatorAction.Equals)
+
+        assertEquals("1.33333333333333", viewModel.state.displayValue)
+        assertNull(viewModel.state.error)
+    }
+
+    // endregion
 }

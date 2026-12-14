@@ -89,7 +89,10 @@ class CalculatorUiStateMapperTest {
 
     @Test
     fun `evaluated has null error`() {
-        val input = CalculatorInput.Evaluated(listOf(NumberToken("1"), Operator(MathOperator.Add), NumberToken("1")), "2")
+        val input = CalculatorInput.Evaluated(
+            listOf(NumberToken("1"), Operator(MathOperator.Add), NumberToken("1")),
+            "2",
+        )
 
         assertNull(input.toUiState().error)
     }
@@ -149,7 +152,12 @@ class CalculatorUiStateMapperTest {
     fun `failed passes every error type through unchanged`() {
         val expression = listOf(NumberToken("1"), Operator(MathOperator.Add), NumberToken("1"))
 
-        listOf(CalculatorError.DivisionByZero, CalculatorError.Overflow, CalculatorError.InvalidExpression).forEach { error ->
+        val errors = listOf(
+            CalculatorError.DivisionByZero,
+            CalculatorError.Overflow,
+            CalculatorError.InvalidExpression,
+        )
+        errors.forEach { error ->
             assertEquals(error, CalculatorInput.Failed(expression, error).toUiState().error)
         }
     }

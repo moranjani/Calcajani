@@ -49,13 +49,13 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
             }
         }
 
-        // Pass 2: sum terms with +/−.
+        // Pass 2: sum terms with +/−. Exact (no MathContext); only the final result is rounded.
         var total = terms[0]
         for (i in 1 until terms.size) {
             total = if (termSigns[i] == MathOperator.Add) {
-                total.add(terms[i], mathContext)
+                total.add(terms[i])
             } else {
-                total.subtract(terms[i], mathContext)
+                total.subtract(terms[i])
             }
         }
 

@@ -19,10 +19,7 @@ class CalculatorViewModel(
 
     fun onAction(action: CalculatorAction) {
         input = when (action) {
-            is CalculatorAction.Digit -> {
-                if (action.value !in '0'..'9') return
-                input.appendDigit(action.value)
-            }
+            is CalculatorAction.Digit -> input.appendDigit(action.value)
             is CalculatorAction.Operator -> input.appendOperator(action.operator)
             CalculatorAction.Decimal -> input.appendDecimal()
             CalculatorAction.Negate -> input.negate()

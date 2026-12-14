@@ -25,7 +25,10 @@ class CalculatorInputTest {
         CalculatorInput.Evaluated(listOf(NumberToken("1"), add, NumberToken("1")), result)
 
     private fun failed() =
-        CalculatorInput.Failed(listOf(NumberToken("1"), Operator(MathOperator.Divide), NumberToken("0")), CalculatorError.DivisionByZero)
+        CalculatorInput.Failed(
+            listOf(NumberToken("1"), Operator(MathOperator.Divide), NumberToken("0")),
+            CalculatorError.DivisionByZero,
+        )
 
     // region Leading zeros
 
@@ -63,7 +66,10 @@ class CalculatorInputTest {
 
     @Test
     fun `decimal after operator starts 0 point number`() =
-        assertEquals(editing(NumberToken("5"), add, NumberToken("0.")), empty().type("5").appendOperator(MathOperator.Add).appendDecimal())
+        assertEquals(
+            editing(NumberToken("5"), add, NumberToken("0.")),
+            empty().type("5").appendOperator(MathOperator.Add).appendDecimal(),
+        )
 
     // endregion
 
@@ -136,7 +142,10 @@ class CalculatorInputTest {
 
     @Test
     fun `negate on operator adds -0`() =
-        assertEquals(editing(NumberToken("5"), add, NumberToken("-0")), empty().type("5").appendOperator(MathOperator.Add).negate())
+        assertEquals(
+            editing(NumberToken("5"), add, NumberToken("-0")),
+            empty().type("5").appendOperator(MathOperator.Add).negate(),
+        )
 
     @Test
     fun `negate on evaluated flips the result`() =
@@ -319,7 +328,8 @@ class CalculatorInputTest {
         assertEquals(atCap, atCap.negate())
     }
 
-    // The "current number at 30 tokens" tests use hand-built states: the keypad cannot reach 30 tokens ending in a Number.
+    // The "current number at 30 tokens" tests use hand-built states:
+    // the keypad cannot reach 30 tokens ending in a Number.
 
     @Test
     fun `digit on current number still works at 30 tokens`() {
@@ -423,4 +433,30 @@ class CalculatorInputTest {
     @Test
     fun `clear resets an editing expression`() =
         assertEquals(empty(), empty().type("12").appendOperator(MathOperator.Add).type("3").clear())
+
+    // region Carried-forward result over the digit cap
+
+    private fun oneThird(): CalculatorInput =
+        empty().type("1").appendOperator(MathOperator.Divide).type("3").evaluate()
+
+    @Test
+    fun `one divided by three carries forward a result longer than the digit cap`() {
+        val result = (oneThird() as CalculatorInput.Evaluated).result
+        assertEquals("0.333333333333333", result)
+        assertEquals(CalculatorLimits.MAX_DIGITS + 1, result.count { it in '0'..'9' })
+    }
+
+    @Test
+    fun `digit after operator and delete on an over-cap carried result is ignored`() {
+        val input = oneThird().appendOperator(MathOperator.Add).delete().appendDigit('5')
+        assertEquals(editing(NumberToken("0.333333333333333")), input)
+    }
+
+    @Test
+    fun `expression using an over-cap carried result evaluates`() {
+        val input = oneThird().appendOperator(MathOperator.Add).type("1").evaluate()
+        assertEquals("1.33333333333333", (input as CalculatorInput.Evaluated).result)
+    }
+
+    // endregion
 }

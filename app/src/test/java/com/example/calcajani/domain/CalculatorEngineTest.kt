@@ -171,7 +171,9 @@ class CalculatorEngineTest {
     fun `two operators in a row returns InvalidExpression`() =
         assertFailure(
             CalculatorError.InvalidExpression,
-            engine.evaluate(listOf(n("1"), op(MathOperator.Add), op(MathOperator.Multiply), op(MathOperator.Add), n("2"))),
+            engine.evaluate(
+                listOf(n("1"), op(MathOperator.Add), op(MathOperator.Multiply), op(MathOperator.Add), n("2")),
+            ),
         )
 
     @Test
@@ -210,8 +212,8 @@ class CalculatorEngineTest {
 
     @Test
     fun `supplementary plane digits return InvalidExpression without throwing`() {
-        // This test verifies that fancy Unicode mathematical digits (like bold 𝟏 instead of standard ASCII 1) are safely rejected as InvalidExpression
-        // instead of crashing the app with an unhandled NumberFormatException.
+        // Mathematical digits (here U+1D7D9, double-struck digit one, instead of ASCII 1) must be rejected as
+        // InvalidExpression instead of crashing the app with an unhandled NumberFormatException.
         assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("\uD835\uDFD9"))))
         assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("1\uD835\uDFD9"))))
     }
@@ -249,5 +251,15 @@ class CalculatorEngineTest {
         assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("-"))))
         assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n("."))))
         assertFailure(CalculatorError.InvalidExpression, engine.evaluate(listOf(n(""))))
+    }
+
+    @Test
+    fun `partial sums are exact so large terms cancel without losing the small one`() {
+        val big = "999999999999999"
+        val m = MathOperator.Multiply
+        val product = listOf(n(big), op(m), n(big), op(m), n(big))
+        val expression = product + op(MathOperator.Add) + n("1") + op(MathOperator.Subtract) + product
+
+        assertSuccess("1", engine.evaluate(expression))
     }
 }

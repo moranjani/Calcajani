@@ -101,7 +101,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - The `⌫` glyph renders. If it doesn't, switch to an inline vector drawable.
   - Tests: all existing unit tests pass. Optional, not a gate: a `CalculatorScreenTest` instrumented test for `2 + 3 =`, using the test tags.
 
-- [ ] **T8 – Final review and fixes**
+- [x] **T8 – Final review and fixes**
   - Branch: `feat/review-fixes`
   - Touches: only the files flagged by review
   - Depends on: T1–T7 merged

@@ -54,7 +54,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -67,8 +66,8 @@ import com.example.calcajani.domain.CalculatorError
 import com.example.calcajani.domain.MathOperator
 import com.example.calcajani.ui.theme.CalcColors
 import com.example.calcajani.ui.theme.CalcajaniTheme
+import com.example.calcajani.ui.theme.KeyLabelStyle
 import kotlin.math.ceil
-import kotlinx.coroutines.flow.collect
 
 // region Key model (plain Kotlin, JVM-testable)
 
@@ -302,8 +301,7 @@ fun PlasticKey(
             Text(
                 text = label,
                 color = CalcColors.KeyLabel,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Medium,
+                style = KeyLabelStyle,
                 modifier = Modifier.clearAndSetSemantics { },
             )
         }
