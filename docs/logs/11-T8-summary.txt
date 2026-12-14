@@ -1,0 +1,76 @@
+T8 SESSION SUMMARY (not a verbatim transcript)
+
+Task: T8 - Final review and fixes
+Branch: feat/review-fixes (from calcajani-dev)
+Scope: android-reviewer audit of the calcajani-dev tree, fixes by android-dev, regression tests by android-qa, per CLAUDE.md pipeline.
+
+1. Setup
+- Task run from docs/tasks.md. Branch feat/review-fixes created from calcajani-dev (calcajani-dev was 45 commits ahead of main; main had no commits to lose).
+- Baseline before review: testDebugUnitTest 206 tests, 0 failures; assembleDebug passes.
+
+2. Quality loop (max 3 iterations)
+- Iteration 1 review: 0 CRITICAL, 2 MAJOR, 7 MINOR, 7 NIT.
+  - M1: partial sums were rounded at 34 digits, so 999999999999999^3 + 1 - 999999999999999^3 gave 0 instead of 1. Fixed: exact add/subtract, single final rounding. Regression test added.
+  - M2: carried-forward over-cap result untested. Tests added.
+  - MINOR/NIT fixes applied (duplicate digit guard, key label style, template leftovers, long lines, manifest attributes, unicode comment).
+  - MINOR m1, m4, m6 left open with reasons (see section 5).
+- Iteration 2 review: 0 CRITICAL, 0 MAJOR, 1 MINOR, 4 NIT. All fixed (26sp key label style, KDoc wording, Theme.kt import and commas, empty colors.xml removed).
+- Iteration 3 review: 0 CRITICAL, 0 MAJOR, 0 MINOR, 2 NIT (Theme.kt trailing commas, Color.kt hex case). Loop stopped at the iteration cap; not sent back for fixes.
+- QA after each iteration: 210 tests passing, assembleDebug passing.
+- Commit cac1d60: "fix(review): address T8 final review findings". docs/tasks.md marked T8 [x] (no CRITICAL or MAJOR open).
+
+3. Follow-up work (after T8 checkpoint)
+- Emulator checks (API 37): 12.5 + 3 x 2 = 18.5; ± gives -18.5; 5 / 0 shows "Can't divide by zero"; ⌫ glyph renders; rotation keeps the result; keypad scrolls in landscape; font scale 2.0 keeps labels inside keys; 30-token expression fits on one line; keys measure about 48 dp in landscape.
+- Dark-mode cold start: values-night/themes.xml added with a dark window background, to stop a white flash. Colour settled at #141218 (static Material 3 dark background). Emulator frames showed no white flash.
+- m1: ViewModel reworked to a single MutableStateFlow<CalculatorInput>, uiState derived with stateIn.
+- m6: ExpressionToken.Number renamed to ExpressionToken.Operand (avoids kotlin.Number clash).
+- Commit 60a6b2a: dark-mode window, operand rename, ViewModel single state, test and build cleanup.
+- Re-review of the current tree: approved; NIT/MINOR items fixed (window colour comment, test names, trailing commas, Eagerly comment).
+
+4. Qodo review on PR #9 (feat/review-fixes)
+- Qodo raised: (a) uiState may lag after an action; (b) test teardown leaves collectors running; (c) products still rounded, so a cancelling expression gave 1 instead of 0 (confirmed by hand trace of the engine arithmetic); (d) themed launcher icon: monochrome layer used an opaque full-colour raster and would render as a solid square.
+- Fix for (d): monochrome layer removed from mipmap-anydpi-v26 ic_launcher.xml and ic_launcher_round.xml. Commit 90a17c0. Legacy icon sizes checked for all densities. Icon visible in the emulator app drawer. Not tested on Android 7.x or on Android 13+ themed mode.
+- Fix for (c): multiplication made exact; division keeps DECIMAL128. Regression test "products are exact so literal cubes cancel to zero" added.
+- Fix for (a): design kept; docs and tests updated, and the sharing was later changed to WhileSubscribed(5_000) as Qodo recommended.
+- Fix for (b): ViewModel tests use a ViewModelStore cleared in teardown before Dispatchers.resetMain(). Test collector added in createViewModel().
+- Commit af58674: exact products, documented async uiState, test fixture cleanup, architecture plan wording updated.
+- Commit 89fff64: uiState uses SharingStarted.WhileSubscribed(5_000); tests keep a collector.
+- Final state before this log: testDebugUnitTest 211 tests, 0 failures, 0 errors, 0 skipped; assembleDebug passes.
+
+5. Open items (not fixed)
+- m1 (ViewModel input copy) and m6 are resolved by commits above. Remaining:
+- Themed icon (Android 13+) has no monochrome layer; icon shows in full colour.
+- Android 7.x (API 24-25) legacy icon not verified on device.
+- PR #9 is open on GitHub. The remote head is at ca3ca77; local commits 60a6b2a, 90a17c0, af58674, 89fff64 are not pushed.
+- Session log export: this file is a summary, not a verbatim transcript.
+- Push and PR update need approval.
+
+6. Process notes
+- The CLAUDE.md sub-agent pipeline was used for the review and fix loops. Several small edits (NITs, build file cleanup, dark-mode resource, icon XML) were made directly without the full pipeline.
+- Two sub-agent QA reports contained an arithmetic error in the reported test total (one said 171; the correct sum was 211). Corrected in this log.
+
+
+7. User inputs (in order, as written)
+- "run-task T8" (with a note: the code is on branch calcajani-dev)
+- "are there issues that i should solve?"
+- "the emulator is running"
+- "fix the dark mode cold start flash"
+- "what else is open?"
+- "carry on and check or fix the next items"
+- "so the review has passed?"
+- "run the review again"
+- "fix the five review findings as you think"
+- "review the fixes"
+- "commit this"
+- "did you commit any work related to T8?"
+- "check qodo'd comments, report back to me with a summary, what you think we should fix, and what is the issue in plain short explanation"
+- "qodo has updated its comments, do it again please"
+- "i created the icon, i want it to be the launcer, make it still visible for all android versions"
+- "commit this"
+- "now fix the rest of the issues"
+- "commit this"
+- Pasted review finding: the derived UI flow stays subscribed after the screen collector stops; recommended WhileSubscribed(5_000) and a clear before resetting Main
+- "yed"
+- "/log-task T8"
+- "yes, write the summary log"
+- "add the user input to the summary"
