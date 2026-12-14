@@ -310,6 +310,67 @@ fun PlasticKey(
     }
 }
 
+/** Pixel sizes and scroll flags for [PlasticKeypad], computed by [keypadMetrics]. */
+internal data class KeypadMetrics(
+    val columnWidthPx: Int,
+    val rowHeightPx: Int,
+    val keypadWidthPx: Int,
+    val keypadHeightPx: Int,
+    val scrollsHorizontally: Boolean,
+    val scrollsVertically: Boolean,
+)
+
+/**
+ * Pure sizing rules for the keypad, in whole pixels (see [PlasticKeypad] for the behaviour).
+ * [gapPx] is the already-rounded gap, and [minKeyPx] the minimum key size rounded up.
+ */
+internal fun keypadMetrics(
+    maxWidthPx: Int,
+    maxHeightPx: Int,
+    hasBoundedWidth: Boolean,
+    hasBoundedHeight: Boolean,
+    minKeyPx: Int,
+    gapPx: Int,
+    rowCount: Int,
+    columns: Int,
+): KeypadMetrics {
+    val fitKeyWidthPx = (maxWidthPx - gapPx * (columns - 1)) / columns
+    // An unbounded width cannot be divided into columns, so treat it as too narrow and scroll
+    // at the minimum width instead of failing.
+    val scrollsHorizontally = !hasBoundedWidth || fitKeyWidthPx < minKeyPx
+    val minWidthPx = minKeyPx * columns + gapPx * (columns - 1)
+    val keypadWidthPx = if (scrollsHorizontally) minWidthPx else maxWidthPx
+    // One shared column width for every row, so the bottom row lines up with the rows above.
+    // A key spanning N columns is N column widths plus the N-1 gaps between them.
+    val columnWidthPx = (keypadWidthPx - gapPx * (columns - 1)) / columns
+    // Square keys (row height = column width) shrink to fit a bounded height, but never go
+    // below the minimum. Integer division floors, so the rows and gaps never exceed maxHeight.
+    val fitRowPx = if (hasBoundedHeight) {
+        (maxHeightPx - gapPx * (rowCount - 1)) / rowCount
+    } else {
+        Int.MAX_VALUE
+    }
+    val rowHeightPx = maxOf(minKeyPx, minOf(columnWidthPx, fitRowPx))
+    val contentHeightPx = rowHeightPx * rowCount + gapPx * (rowCount - 1)
+    return KeypadMetrics(
+        columnWidthPx = columnWidthPx,
+        rowHeightPx = rowHeightPx,
+        keypadWidthPx = keypadWidthPx,
+        keypadHeightPx = if (hasBoundedHeight) {
+            minOf(contentHeightPx, maxHeightPx)
+        } else {
+            contentHeightPx
+        },
+        scrollsHorizontally = scrollsHorizontally,
+        // Scroll only when rows of the minimum height do not fit.
+        scrollsVertically = fitRowPx < minKeyPx,
+    )
+}
+
+/** Width of a key spanning [span] columns: its columns plus the gaps between them. */
+internal fun keySpanWidthPx(columnWidthPx: Int, span: Int, gapPx: Int): Int =
+    columnWidthPx * span + gapPx * (span - 1)
+
 /**
  * Full keypad. Sizes to min(rows, max height). Keys are square when they fit, shrink toward 48 dp
  * when the height is short, and scroll only below 48 dp. In a Column, use
@@ -318,7 +379,7 @@ fun PlasticKey(
  *
  * The fit/scroll decision is made in whole pixels, after the gaps are rounded the way layout
  * rounds them, so every row and column is at least 48 dp on screen. Scroll containers delay press
- * feedback, so each scroll is enabled only when the keypad overflows.
+ * feedback, so each scroll is enabled only when the keypad overflows or its width is unbounded.
  */
 @Composable
 fun PlasticKeypad(
@@ -327,49 +388,39 @@ fun PlasticKeypad(
 ) {
     val density = LocalDensity.current
     BoxWithConstraints(modifier = modifier) {
-        val rowCount = CalculatorKeyRows.size
-        // Round up so a key is never below 48 dp; gaps round as Arrangement.spacedBy rounds them.
-        val minKeyPx = ceil(with(density) { MinKeySize.toPx() }).toInt()
         val gapPx = with(density) { KeyGap.roundToPx() }
-        val fitKeyWidthPx = (constraints.maxWidth - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
-        // An unbounded width cannot be divided into columns, so treat it as too narrow and scroll
-        // at the minimum width instead of failing.
-        val scrollsHorizontally = !constraints.hasBoundedWidth || fitKeyWidthPx < minKeyPx
-        val minWidthPx = minKeyPx * KEYPAD_COLUMNS + gapPx * (KEYPAD_COLUMNS - 1)
-        val keypadWidthPx = if (scrollsHorizontally) minWidthPx else constraints.maxWidth
-        // One shared column width for every row, so the bottom row lines up with the rows above.
-        // A key spanning N columns is N column widths plus the N-1 gaps between them.
-        val columnWidthPx = (keypadWidthPx - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
-        // Square keys (row height = column width) shrink to fit a bounded height, but never go
-        // below the minimum. Integer division floors, so the rows and gaps never exceed maxHeight.
-        val fitRowPx = if (constraints.hasBoundedHeight) {
-            (constraints.maxHeight - gapPx * (rowCount - 1)) / rowCount
-        } else {
-            Int.MAX_VALUE
-        }
-        val rowHeightPx = maxOf(minKeyPx, minOf(columnWidthPx, fitRowPx))
-        val contentHeightPx = rowHeightPx * rowCount + gapPx * (rowCount - 1)
-        // Scroll only when rows of the minimum height do not fit.
-        val scrollsVertically = fitRowPx < minKeyPx
-        val keypadHeight = with(density) {
-            if (constraints.hasBoundedHeight) {
-                minOf(contentHeightPx, constraints.maxHeight).toDp()
-            } else {
-                contentHeightPx.toDp()
-            }
-        }
-        val rowHeight = with(density) { rowHeightPx.toDp() }
-        val keypadWidth = with(density) { keypadWidthPx.toDp() }
+        // Round up so a key is never below 48 dp; gaps round as Arrangement.spacedBy rounds them.
+        val m = keypadMetrics(
+            maxWidthPx = constraints.maxWidth,
+            maxHeightPx = constraints.maxHeight,
+            hasBoundedWidth = constraints.hasBoundedWidth,
+            hasBoundedHeight = constraints.hasBoundedHeight,
+            minKeyPx = ceil(with(density) { MinKeySize.toPx() }).toInt(),
+            gapPx = gapPx,
+            rowCount = CalculatorKeyRows.size,
+            columns = KEYPAD_COLUMNS,
+        )
+        val keypadHeight = with(density) { m.keypadHeightPx.toDp() }
+        val rowHeight = with(density) { m.rowHeightPx.toDp() }
+        val keypadWidth = with(density) { m.keypadWidthPx.toDp() }
 
         // The size modifiers come first: they give the Column its viewport (full width, and the
         // rows' height or the cap). The scroll modifiers come after them, since they measure
-        // their child with unbounded max constraints.
+        // their child with unbounded max constraints. horizontalScroll throws on an unbounded
+        // max width even when disabled, and fillMaxWidth does nothing then, so an unbounded
+        // width gets an explicit finite one.
         Column(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(
+                    if (constraints.hasBoundedWidth) {
+                        Modifier.fillMaxWidth()
+                    } else {
+                        Modifier.width(keypadWidth)
+                    },
+                )
                 .height(keypadHeight)
-                .horizontalScroll(rememberScrollState(), enabled = scrollsHorizontally)
-                .verticalScroll(rememberScrollState(), enabled = scrollsVertically),
+                .horizontalScroll(rememberScrollState(), enabled = m.scrollsHorizontally)
+                .verticalScroll(rememberScrollState(), enabled = m.scrollsVertically),
             verticalArrangement = Arrangement.spacedBy(KeyGap),
         ) {
             CalculatorKeyRows.forEach { row ->
@@ -379,7 +430,7 @@ fun PlasticKeypad(
                 ) {
                     row.forEach { key ->
                         val keyWidth = with(density) {
-                            (columnWidthPx * key.span + gapPx * (key.span - 1)).toDp()
+                            keySpanWidthPx(m.columnWidthPx, key.span, gapPx).toDp()
                         }
                         PlasticKey(
                             label = key.label,
@@ -439,7 +490,11 @@ private fun EndPinnedText(
     )
 }
 
-/** Expression line above a large value line; the value line shows [error] instead when set. */
+/**
+ * Expression line above a large value line; the value line shows [error] instead when set.
+ * The parent must give it a bounded height (the expression's `weight(fill = false)` needs one);
+ * `CalculatorContent` does this via `heightIn(max)`.
+ */
 @Composable
 fun CalculatorDisplay(
     expression: String,

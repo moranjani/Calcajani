@@ -103,7 +103,7 @@ Rule of thumb: the ViewModel is the only class that calls the engine or formatte
 - Navigation, persistence (Room, DataStore), networking, Hilt, restoring state after the OS kills the process.
 - Entering negatives by `0 − 5`. Use `±` instead.
 
-**Landscape:** supported. The keypad sizes by weight and scrolls rather than shrinking any key below 48 dp (§4.3).
+**Landscape:** supported. The keypad keys are square where they fit, shrink toward 48 dp when the height is short, and scroll only below that (§4.3).
 
 ---
 
@@ -271,10 +271,11 @@ class CalculatorViewModel(
 - `MainActivity` hosts only `CalculatorScreen()`, with no nested `Scaffold`.
 
 **Display (`CalculatorDisplay`, in `CalculatorComponents.kt`)**
-- Expression line: `bodyLarge`, `onSurfaceVariant`, `maxLines = 1`, `softWrap = false`.
+- Expression line: `titleLarge`, `onSurfaceVariant`, `maxLines = 1`, `softWrap = false`.
 - Value line: `displayLarge`, `maxLines = 1`, `softWrap = false`. It is a polite live region (`Modifier.semantics { liveRegion = LiveRegionMode.Polite }`), so TalkBack announces results.
-- Font size is picked by the value's character count, with no `autoSize`. Starting thresholds (tune on device): up to 9 characters at 56 sp, up to 13 at 40 sp, and anything longer at 28 sp. The maximum is 18 characters.
+- Font size is picked by the value's character count, with no `autoSize`. Thresholds, tuned on device: up to 9 characters at 60 sp, up to 13 at 44 sp, and anything longer at 32 sp. The maximum is 18 characters.
 - When `error` is set, the value line shows the error message in `colorScheme.error`.
+- Spacing: 12 dp between the expression and the value line, and 32 dp between the display and the keypad. The display takes its natural height and sits directly above the keypad; spare height goes above it.
 
 **Keypad (`PlasticKeypad`, in `CalculatorComponents.kt`)**
 ```
@@ -285,7 +286,7 @@ class CalculatorViewModel(
 [   0   ] [ . ] [ = ]        (0 spans 2 columns)
 ```
 - 19 keys in a 4-column grid with 12 dp gaps. Each key carries its `CalculatorAction`, and the keypad's only callback is `onAction: (CalculatorAction) -> Unit`. There is no string-to-action mapping.
-- **Sizing:** rows and columns use `weight`, so the keypad fills the space under the display. Each key is at least 48 dp in both directions. Portrait has room for this. In landscape, if the rows would fall below 48 dp, the keypad scrolls rather than shrinking any key. This replaces the fixed 65 dp key height in the design.
+- **Sizing:** the keypad is bottom-aligned and sizes to min(rows, available height). Key width comes from the width, and rows are square when they fit. When the height is short, rows shrink toward 48 dp, and the keypad scrolls vertically only below that (and horizontally only below 48 dp wide keys). The sizing maths is the pure function `keypadMetrics`. This replaces the fixed 65 dp key height in the design.
 - Key colours by role: digits cream, operators lavender, utility keys (`C`, `±`, `⌫`) peach, `=` mint. Colours don't change between light and dark themes.
 
 **Keys (pastel 3D, from the design)**

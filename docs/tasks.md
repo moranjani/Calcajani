@@ -62,7 +62,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `CalcColors` uses the design palette. Hex values appear only in `CalcColors.kt`.
     - `PlasticKeypad(onAction: (CalculatorAction) -> Unit)` is the only callback, and each key carries its `CalculatorAction`.
     - The layout is `[C][±][⌫][÷]` / `[7][8][9][×]` / `[4][5][6][−]` / `[1][2][3][+]` / `[0 (2 cols)][.][=]`, in a 4-column grid with 12 dp gaps.
-    - Rows size by `weight`, and each key is at least 48 dp. The keypad scrolls when it doesn't fit.
+    - Keys are square where they fit and shrink toward 48 dp when the height is short. Each key is at least 48 dp, and the keypad scrolls only below that.
     - Custom `Box` + `clickable`, `indication = null`, `Role.Button`. No Material `Button`.
     - The press sink and spring match the design. The 5 dp edge is part of the key's height.
     - Labels are `#1E2630`, 26 sp, `FontWeight.Medium`, never white.
@@ -82,7 +82,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `CalculatorContent(uiState, onAction, modifier)` is stateless, wrapped in `Scaffold`, and applies `paddingValues` to its root.
     - The display has an expression line and a value line. Both are `maxLines = 1` and `softWrap = false`.
     - The value line is a polite live region.
-    - Font size comes from a pure function of the character count (thresholds in plan §4.3): up to 9 characters at 56 sp, up to 13 at 40 sp, longer at 28 sp.
+    - Font size comes from a pure function of the character count (thresholds in plan §4.3): up to 9 characters at 60 sp, up to 13 at 44 sp, longer at 32 sp.
     - When `error` is set, the value line shows the error message in `colorScheme.error`.
     - Only `MaterialTheme` tokens are used, apart from the pastel palette.
   - Tests:
