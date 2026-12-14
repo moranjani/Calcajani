@@ -172,7 +172,7 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
 - Pure and stateless. Never throws. Input must have the shape `Number (Operator Number)*`; anything else returns `Failure(InvalidExpression)`.
 - Parsing uses `BigDecimal(text)` only. Never `Double`, never `BigDecimal(double)`.
 - Precedence in two passes: fold `×`/`÷` left to right into terms, then sum the terms with `+`/`−`.
-- All arithmetic uses `mathContext`, so `1 ÷ 3` never throws on a non-terminating expansion.
+- Multiplication and addition/subtraction are exact (operands are capped, so products stay small). Only division uses `mathContext` (DECIMAL128), so `1 ÷ 3` never throws on a non-terminating expansion.
 - Division by zero (`5 ÷ 0`, `0 ÷ 0`) returns `Failure(DivisionByZero)`.
 - The final value is rounded to 15 significant digits. If its absolute value is `≥ 10^15`, it returns `Failure(Overflow)`.
 
@@ -321,7 +321,7 @@ Revisit if a repository or persistence layer is ever added.
 ## 6. Dispatchers and Testing
 
 **Decision: evaluation runs synchronously in `onAction` on the main thread, with no injected dispatcher.**
-Why: operands are capped at 15 digits, expressions at 30 tokens, and math uses DECIMAL128, so evaluation costs microseconds. Moving it to a background dispatcher would open an ordering race, where a digit tapped during `=` could overtake it.
+Why: operands are capped at 15 digits, expressions at 30 tokens, and products and sums are exact while division uses DECIMAL128, so evaluation costs microseconds. Moving it to a background dispatcher would open an ordering race, where a digit tapped during `=` could overtake it.
 Since the ViewModel launches no coroutines, `MainDispatcherRule` and the `testutil/` folder are dropped.
 
 **Testing**

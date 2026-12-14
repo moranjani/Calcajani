@@ -1,24 +1,75 @@
 package com.example.calcajani.ui.calculator
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.test
 import com.example.calcajani.domain.CalculatorError
 import com.example.calcajani.domain.MathOperator
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class CalculatorViewModelTest {
+
+    private val testDispatcher = StandardTestDispatcher()
+    private val store = ViewModelStore()
+
+    /** Stands in for the lifecycle-aware screen collector; WhileSubscribed only updates with one. */
+    private val collectorScope = CoroutineScope(testDispatcher + Job())
+
+    @Before
+    fun setUp() = Dispatchers.setMain(testDispatcher)
+
+    @After
+    fun tearDown() {
+        collectorScope.cancel()
+        store.clear() // cancels viewModelScope so no stateIn collector outlives the test
+        Dispatchers.resetMain()
+    }
+
+    /**
+     * One ViewModel per test: the store returns the same instance for repeated calls.
+     * An active uiState collector is started so that reads of uiState.value see updates.
+     */
+    private fun createViewModel(): CalculatorViewModel =
+        ViewModelProvider(
+            store,
+            viewModelFactory { initializer { CalculatorViewModel() } },
+        )[CalculatorViewModel::class.java].also { viewModel ->
+            collectorScope.launch { viewModel.uiState.collect {} }
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
+
+    /** Sends the action, then lets the asynchronously published uiState catch up. */
+    private fun CalculatorViewModel.send(action: CalculatorAction) {
+        onAction(action)
+        testDispatcher.scheduler.advanceUntilIdle()
+    }
 
     private val add = CalculatorAction.Operator(MathOperator.Add)
     private val sub = CalculatorAction.Operator(MathOperator.Subtract)
     private val mul = CalculatorAction.Operator(MathOperator.Multiply)
     private val div = CalculatorAction.Operator(MathOperator.Divide)
 
-    private fun CalculatorViewModel.press(vararg actions: CalculatorAction) = actions.forEach(::onAction)
+    private fun CalculatorViewModel.press(vararg actions: CalculatorAction) = actions.forEach { send(it) }
 
     private fun CalculatorViewModel.type(text: String) = text.forEach { c ->
-        onAction(if (c == '.') CalculatorAction.Decimal else CalculatorAction.Digit(c))
+        send(if (c == '.') CalculatorAction.Decimal else CalculatorAction.Digit(c))
     }
 
     private val CalculatorViewModel.state get() = uiState.value
@@ -27,11 +78,57 @@ class CalculatorViewModelTest {
 
     @Test
     fun `initial state has empty expression, display 0 and no error`() = runTest {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
         viewModel.uiState.test {
             assertEquals(CalculatorUiState(expression = "", displayValue = "0", error = null), awaitItem())
             expectNoEvents()
+        }
+    }
+
+    @Test
+    fun `uiState keeps publishing during the grace period and stops after five seconds`() {
+        // Own store and no fixture collector: this test controls exactly when uiState is subscribed.
+        val ownStore = ViewModelStore()
+        val scheduler = testDispatcher.scheduler
+        val scope = CoroutineScope(testDispatcher + Job())
+        try {
+            val viewModel = ViewModelProvider(
+                ownStore,
+                viewModelFactory { initializer { CalculatorViewModel() } },
+            )[CalculatorViewModel::class.java]
+
+            val firstCollector = scope.launch { viewModel.uiState.collect {} }
+            scheduler.advanceUntilIdle()
+
+            viewModel.send(CalculatorAction.Digit('5'))
+            assertEquals("5", viewModel.state.displayValue)
+
+            // Grace period: no collector, but sharing stays alive, so the next action still publishes.
+            // runCurrent instead of advanceUntilIdle, which would jump past the stop timeout.
+            firstCollector.cancel()
+            scheduler.advanceTimeBy(1_000)
+            viewModel.onAction(CalculatorAction.Digit('7'))
+            scheduler.runCurrent()
+            assertEquals("57", viewModel.state.displayValue)
+
+            // Grace period over: sharing stopped, so the operator is not published.
+            scheduler.advanceTimeBy(5_000)
+            viewModel.onAction(add)
+            scheduler.runCurrent()
+            assertEquals("57", viewModel.state.displayValue)
+            assertEquals("57", viewModel.state.expression)
+
+            // A new subscriber restarts sharing and sees the latest state.
+            val secondCollector = scope.launch { viewModel.uiState.collect {} }
+            scheduler.advanceUntilIdle()
+            assertEquals("57 +", viewModel.state.expression)
+            assertEquals("57", viewModel.state.displayValue)
+
+            secondCollector.cancel()
+        } finally {
+            scope.cancel()
+            ownStore.clear()
         }
     }
 
@@ -41,7 +138,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `typing zero repeatedly keeps a single 0`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
         viewModel.type("000")
 
@@ -51,7 +148,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `typing five after zero replaces the leading zero`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
         viewModel.type("05")
 
@@ -61,31 +158,31 @@ class CalculatorViewModelTest {
 
     @Test
     fun `digits emit one state per press in order`() = runTest {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
         viewModel.uiState.test {
             assertEquals("0", awaitItem().displayValue)
 
-            viewModel.onAction(CalculatorAction.Digit('1'))
+            viewModel.send(CalculatorAction.Digit('1'))
             assertEquals("1", awaitItem().displayValue)
 
-            viewModel.onAction(CalculatorAction.Digit('2'))
+            viewModel.send(CalculatorAction.Digit('2'))
             assertEquals("12", awaitItem().displayValue)
         }
     }
 
     @Test
     fun `non digit char is ignored and emits nothing`() = runTest {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("7")
 
         viewModel.uiState.test {
             assertEquals("7", awaitItem().displayValue)
 
-            viewModel.onAction(CalculatorAction.Digit('a'))
-            viewModel.onAction(CalculatorAction.Digit('.'))
-            viewModel.onAction(CalculatorAction.Digit('/'))
-            viewModel.onAction(CalculatorAction.Digit(':'))
+            viewModel.send(CalculatorAction.Digit('a'))
+            viewModel.send(CalculatorAction.Digit('.'))
+            viewModel.send(CalculatorAction.Digit('/'))
+            viewModel.send(CalculatorAction.Digit(':'))
 
             expectNoEvents()
         }
@@ -94,14 +191,14 @@ class CalculatorViewModelTest {
 
     @Test
     fun `non digit char does not leave the evaluated state`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("2")
         viewModel.press(add)
         viewModel.type("3")
         viewModel.press(CalculatorAction.Equals)
         val before = viewModel.state
 
-        viewModel.onAction(CalculatorAction.Digit('x'))
+        viewModel.send(CalculatorAction.Digit('x'))
 
         assertEquals(before, viewModel.state)
         assertEquals("2 + 3 =", viewModel.state.expression)
@@ -113,9 +210,9 @@ class CalculatorViewModelTest {
 
     @Test
     fun `decimal on empty input produces 0 point`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
-        viewModel.onAction(CalculatorAction.Decimal)
+        viewModel.send(CalculatorAction.Decimal)
 
         assertEquals("0.", viewModel.state.displayValue)
         assertEquals("0.", viewModel.state.expression)
@@ -123,33 +220,33 @@ class CalculatorViewModelTest {
 
     @Test
     fun `second decimal in the same number is ignored`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("1.2")
 
-        viewModel.onAction(CalculatorAction.Decimal)
+        viewModel.send(CalculatorAction.Decimal)
 
         assertEquals("1.2", viewModel.state.displayValue)
     }
 
     @Test
     fun `ignored second decimal emits no new state`() = runTest {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("1.2")
 
         viewModel.uiState.test {
             awaitItem()
-            viewModel.onAction(CalculatorAction.Decimal)
+            viewModel.send(CalculatorAction.Decimal)
             expectNoEvents()
         }
     }
 
     @Test
     fun `decimal after an operator starts a new number with 0 point`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("1")
         viewModel.press(add)
 
-        viewModel.onAction(CalculatorAction.Decimal)
+        viewModel.send(CalculatorAction.Decimal)
 
         assertEquals("1 + 0.", viewModel.state.expression)
         assertEquals("0.", viewModel.state.displayValue)
@@ -161,7 +258,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `operator is shown with its unicode symbol`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("6")
 
         viewModel.press(div)
@@ -172,7 +269,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `operator on empty input prepends 0`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
         viewModel.press(add)
 
@@ -181,7 +278,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `pressing plus then minus replaces the pending operator`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
 
         viewModel.press(add, sub)
@@ -191,7 +288,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `two plus three times four equals fourteen`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
         viewModel.type("2")
         viewModel.press(add)
@@ -207,7 +304,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `equals emits the evaluated state after the editing state`() = runTest {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("8")
         viewModel.press(sub)
         viewModel.type("3")
@@ -215,7 +312,7 @@ class CalculatorViewModelTest {
         viewModel.uiState.test {
             assertEquals("8 − 3", awaitItem().expression)
 
-            viewModel.onAction(CalculatorAction.Equals)
+            viewModel.send(CalculatorAction.Equals)
 
             val evaluated = awaitItem()
             assertEquals("8 − 3 =", evaluated.expression)
@@ -225,7 +322,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `negative result is shown with ascii minus`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("3")
         viewModel.press(sub)
         viewModel.type("8")
@@ -237,7 +334,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `decimal addition is exact`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("0.1")
         viewModel.press(add)
         viewModel.type("0.2")
@@ -249,7 +346,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `equals on a single number does nothing`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         val before = viewModel.state
 
@@ -260,7 +357,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `equals with trailing operator evaluates without it`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(add)
 
@@ -272,7 +369,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `operator after a result continues from that result`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("2")
         viewModel.press(add)
         viewModel.type("3")
@@ -292,20 +389,20 @@ class CalculatorViewModelTest {
 
     @Test
     fun `delete removes the last digit`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("12")
 
-        viewModel.onAction(CalculatorAction.Delete)
+        viewModel.send(CalculatorAction.Delete)
 
         assertEquals("1", viewModel.state.displayValue)
     }
 
     @Test
     fun `deleting the last remaining digit resets display to 0`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("1")
 
-        viewModel.onAction(CalculatorAction.Delete)
+        viewModel.send(CalculatorAction.Delete)
 
         assertEquals("0", viewModel.state.displayValue)
         assertEquals("", viewModel.state.expression)
@@ -313,60 +410,60 @@ class CalculatorViewModelTest {
 
     @Test
     fun `delete on empty input is ignored`() = runTest {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
         viewModel.uiState.test {
             awaitItem()
-            viewModel.onAction(CalculatorAction.Delete)
+            viewModel.send(CalculatorAction.Delete)
             expectNoEvents()
         }
     }
 
     @Test
     fun `delete removes a pending operator`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(add)
 
-        viewModel.onAction(CalculatorAction.Delete)
+        viewModel.send(CalculatorAction.Delete)
 
         assertEquals("5", viewModel.state.expression)
     }
 
     @Test
     fun `delete after a result returns to empty editing`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("2")
         viewModel.press(add)
         viewModel.type("3")
         viewModel.press(CalculatorAction.Equals)
 
-        viewModel.onAction(CalculatorAction.Delete)
+        viewModel.send(CalculatorAction.Delete)
 
         assertEquals(CalculatorUiState(), viewModel.state)
     }
 
     @Test
     fun `clear resets expression, display and error`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(div)
         viewModel.type("0")
         viewModel.press(CalculatorAction.Equals)
 
-        viewModel.onAction(CalculatorAction.Clear)
+        viewModel.send(CalculatorAction.Clear)
 
         assertEquals(CalculatorUiState(expression = "", displayValue = "0", error = null), viewModel.state)
     }
 
     @Test
     fun `clear mid expression resets everything`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("12")
         viewModel.press(mul)
         viewModel.type("3.")
 
-        viewModel.onAction(CalculatorAction.Clear)
+        viewModel.send(CalculatorAction.Clear)
 
         assertEquals(CalculatorUiState(), viewModel.state)
     }
@@ -377,7 +474,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `dividing by zero sets a DivisionByZero error`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(div)
         viewModel.type("0")
@@ -390,20 +487,20 @@ class CalculatorViewModelTest {
 
     @Test
     fun `typing a digit after an error clears it and starts fresh`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(div)
         viewModel.type("0")
         viewModel.press(CalculatorAction.Equals)
 
-        viewModel.onAction(CalculatorAction.Digit('7'))
+        viewModel.send(CalculatorAction.Digit('7'))
 
         assertEquals(CalculatorUiState(expression = "7", displayValue = "7", error = null), viewModel.state)
     }
 
     @Test
     fun `operator is ignored while in the error state`() = runTest {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(div)
         viewModel.type("0")
@@ -411,33 +508,33 @@ class CalculatorViewModelTest {
 
         viewModel.uiState.test {
             assertEquals(CalculatorError.DivisionByZero, awaitItem().error)
-            viewModel.onAction(add)
+            viewModel.send(add)
             expectNoEvents()
         }
     }
 
     @Test
     fun `decimal after an error starts a fresh 0 point`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(div)
         viewModel.type("0")
         viewModel.press(CalculatorAction.Equals)
 
-        viewModel.onAction(CalculatorAction.Decimal)
+        viewModel.send(CalculatorAction.Decimal)
 
         assertEquals(CalculatorUiState(expression = "0.", displayValue = "0.", error = null), viewModel.state)
     }
 
     @Test
     fun `delete after an error clears it and returns to empty editing`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(div)
         viewModel.type("0")
         viewModel.press(CalculatorAction.Equals)
 
-        viewModel.onAction(CalculatorAction.Delete)
+        viewModel.send(CalculatorAction.Delete)
 
         assertEquals(CalculatorUiState(), viewModel.state)
     }
@@ -448,35 +545,35 @@ class CalculatorViewModelTest {
 
     @Test
     fun `negate alternates the sign of the current number`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
         assertEquals("-5", viewModel.state.displayValue)
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
         assertEquals("5", viewModel.state.displayValue)
     }
 
     @Test
     fun `negate on empty input alternates between -0 and 0`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
         assertEquals("-0", viewModel.state.displayValue)
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
         assertEquals("0", viewModel.state.displayValue)
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
         assertEquals("-0", viewModel.state.displayValue)
     }
 
     @Test
     fun `negate keeps the ascii minus in the expression text`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
         viewModel.press(add)
         viewModel.type("3")
 
@@ -485,13 +582,13 @@ class CalculatorViewModelTest {
 
     @Test
     fun `negate on a result flips its sign and keeps the expression`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("2")
         viewModel.press(add)
         viewModel.type("3")
         viewModel.press(CalculatorAction.Equals)
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
 
         assertEquals("-5", viewModel.state.displayValue)
         assertEquals("2 + 3 =", viewModel.state.expression)
@@ -499,27 +596,27 @@ class CalculatorViewModelTest {
 
     @Test
     fun `negate on a result of zero is ignored`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("1")
         viewModel.press(sub)
         viewModel.type("1")
         viewModel.press(CalculatorAction.Equals)
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
 
         assertEquals("0", viewModel.state.displayValue)
     }
 
     @Test
     fun `negate is ignored in the error state`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("5")
         viewModel.press(div)
         viewModel.type("0")
         viewModel.press(CalculatorAction.Equals)
         val before = viewModel.state
 
-        viewModel.onAction(CalculatorAction.Negate)
+        viewModel.send(CalculatorAction.Negate)
 
         assertEquals(before, viewModel.state)
     }
@@ -540,29 +637,29 @@ class CalculatorViewModelTest {
 
     @Test
     fun `digit at the 30 token cap is ignored`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.fillToTokenCap()
         val before = viewModel.state
 
-        viewModel.onAction(CalculatorAction.Digit('5'))
+        viewModel.send(CalculatorAction.Digit('5'))
 
         assertEquals(before, viewModel.state)
     }
 
     @Test
     fun `decimal at the 30 token cap is ignored`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.fillToTokenCap()
         val before = viewModel.state
 
-        viewModel.onAction(CalculatorAction.Decimal)
+        viewModel.send(CalculatorAction.Decimal)
 
         assertEquals(before, viewModel.state)
     }
 
     @Test
     fun `operator at the 30 token cap replaces the trailing operator without growing`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.fillToTokenCap()
 
         viewModel.press(mul)
@@ -574,13 +671,13 @@ class CalculatorViewModelTest {
 
     @Test
     fun `delete at the 30 token cap removes the operator and digits then work on the current number`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.fillToTokenCap()
 
-        viewModel.onAction(CalculatorAction.Delete)
+        viewModel.send(CalculatorAction.Delete)
         assertEquals(29, viewModel.state.expression.split(" ").size)
 
-        viewModel.onAction(CalculatorAction.Digit('2'))
+        viewModel.send(CalculatorAction.Digit('2'))
 
         assertEquals("12", viewModel.state.displayValue)
         assertEquals(29, viewModel.state.expression.split(" ").size)
@@ -588,7 +685,7 @@ class CalculatorViewModelTest {
 
     @Test
     fun `new operator at 29 tokens is accepted and reaches the cap`() {
-        val viewModel = CalculatorViewModel()
+        val viewModel = createViewModel()
         viewModel.type("1")
         repeat(14) {
             viewModel.press(add)
@@ -598,6 +695,29 @@ class CalculatorViewModelTest {
         viewModel.press(add)
 
         assertEquals(30, viewModel.state.expression.split(" ").size)
+    }
+
+    // endregion
+
+    // region Carried-forward result over the digit cap
+
+    @Test
+    fun `over-cap carried result ignores further digits and still evaluates`() {
+        val viewModel = createViewModel()
+        viewModel.type("1")
+        viewModel.press(div)
+        viewModel.type("3")
+        viewModel.press(CalculatorAction.Equals, add, CalculatorAction.Delete)
+        viewModel.type("5")
+
+        assertEquals("0.333333333333333", viewModel.state.displayValue)
+
+        viewModel.press(add)
+        viewModel.type("1")
+        viewModel.press(CalculatorAction.Equals)
+
+        assertEquals("1.33333333333333", viewModel.state.displayValue)
+        assertNull(viewModel.state.error)
     }
 
     // endregion

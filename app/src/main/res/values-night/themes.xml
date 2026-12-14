@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Dark window background for the pre-Compose frame and splash. Matches the static Material 3 dark background
+         (#141218), used by Compose on Android 11 and lower. On Android 12+ the Compose background follows the wallpaper,
+         so it can differ slightly. -->
+    <style name="Theme.Calcajani" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF141218</item>
+    </style>
+</resources>

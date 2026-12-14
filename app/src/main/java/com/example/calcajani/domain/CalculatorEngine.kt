@@ -22,11 +22,11 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
         val numbers = mutableListOf<BigDecimal>()
         val operators = mutableListOf<MathOperator>()
         tokens.forEachIndexed { index, token ->
-            val isNumberSlot = index % 2 == 0
+            val isOperandSlot = index % 2 == 0
             when {
-                isNumberSlot && token is ExpressionToken.Number ->
+                isOperandSlot && token is ExpressionToken.Operand ->
                     numbers += parse(token.text) ?: return failure(CalculatorError.InvalidExpression)
-                !isNumberSlot && token is ExpressionToken.Operator -> operators += token.operator
+                !isOperandSlot && token is ExpressionToken.Operator -> operators += token.operator
                 else -> return failure(CalculatorError.InvalidExpression)
             }
         }
@@ -37,7 +37,8 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
         operators.forEachIndexed { i, op ->
             val rhs = numbers[i + 1]
             when (op) {
-                MathOperator.Multiply -> terms[terms.lastIndex] = terms.last().multiply(rhs, mathContext)
+                // Exact: at most 15 operands of <=16 digits, so products stay a few hundred digits.
+                MathOperator.Multiply -> terms[terms.lastIndex] = terms.last().multiply(rhs)
                 MathOperator.Divide -> {
                     if (rhs.signum() == 0) return failure(CalculatorError.DivisionByZero)
                     terms[terms.lastIndex] = terms.last().divide(rhs, mathContext)
@@ -49,13 +50,13 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
             }
         }
 
-        // Pass 2: sum terms with +/−.
+        // Pass 2: sum terms with +/−. Exact (no MathContext); only the final result is rounded.
         var total = terms[0]
         for (i in 1 until terms.size) {
             total = if (termSigns[i] == MathOperator.Add) {
-                total.add(terms[i], mathContext)
+                total.add(terms[i])
             } else {
-                total.subtract(terms[i], mathContext)
+                total.subtract(terms[i])
             }
         }
 
