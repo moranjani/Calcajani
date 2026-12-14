@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -54,6 +56,7 @@ import com.example.calcajani.domain.MathOperator
 import com.example.calcajani.ui.theme.CalcColors
 import com.example.calcajani.ui.theme.CalcajaniTheme
 import kotlin.math.ceil
+import kotlinx.coroutines.flow.collect
 
 // region Key model (plain Kotlin, JVM-testable)
 
@@ -224,6 +227,14 @@ fun PlasticKey(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val haptic = LocalHapticFeedback.current
+    // Haptic on press, not on release: fire as soon as the press interaction is emitted.
+    LaunchedEffect(interactionSource) {
+        interactionSource.interactions.collect { interaction ->
+            if (interaction is PressInteraction.Press) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+    }
     val shape = RoundedCornerShape(KeyCorner)
 
     val faceOffset by animateDpAsState(
@@ -246,10 +257,7 @@ fun PlasticKey(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                },
+                onClick = onClick,
             )
             .semantics { this.contentDescription = contentDescription },
     ) {
@@ -324,10 +332,12 @@ fun PlasticKeypad(
         val scrollsVertically = fitKeyHeightPx < minKeyPx
         val scrollsHorizontally = fitKeyWidthPx < minKeyPx
         val minKeyDp = with(density) { minKeyPx.toDp() }
-        val minWidth = with(density) {
-            (minKeyPx * KEYPAD_COLUMNS + gapPx * (KEYPAD_COLUMNS - 1)).toDp()
-        }
-        val keypadWidth = if (scrollsHorizontally) minWidth else maxWidth
+        val minWidthPx = minKeyPx * KEYPAD_COLUMNS + gapPx * (KEYPAD_COLUMNS - 1)
+        val keypadWidthPx = if (scrollsHorizontally) minWidthPx else constraints.maxWidth
+        // One shared column width for every row, so the bottom row lines up with the rows above.
+        // A key spanning N columns is N column widths plus the N-1 gaps between them.
+        val columnWidthPx = (keypadWidthPx - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
+        val keypadWidth = with(density) { keypadWidthPx.toDp() }
 
         // Order matters: fillMaxSize() must come first. It sets the Column's minimum height, and
         // the weighted rows share exactly that height. verticalScroll measures its child with an
@@ -354,12 +364,15 @@ fun PlasticKeypad(
                     horizontalArrangement = Arrangement.spacedBy(KeyGap),
                 ) {
                     row.forEach { key ->
+                        val keyWidth = with(density) {
+                            (columnWidthPx * key.span + gapPx * (key.span - 1)).toDp()
+                        }
                         PlasticKey(
                             label = key.label,
                             contentDescription = stringResource(key.contentDescriptionRes),
                             onClick = { onAction(key.action) },
                             modifier = Modifier
-                                .weight(key.span.toFloat())
+                                .width(keyWidth)
                                 .fillMaxHeight()
                                 .testTag(key.testTag),
                             style = PlasticKeyStyles.forRole(key.role),
