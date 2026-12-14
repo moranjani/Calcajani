@@ -195,7 +195,7 @@ sealed interface CalculatorInput {
     data class Failed(val expression: List<ExpressionToken>, val error: CalculatorError) : CalculatorInput
 }
 ```
-Each transition is a pure function on the sealed type: `appendDigit`, `appendDecimal`, `appendOperator`, `negate`, `delete`, `equals`, `clear`.
+Each transition is a pure function on the sealed type: `appendDigit`, `appendDecimal`, `appendOperator`, `negate`, `delete`, `evaluate` (the `=` key; named `evaluate` to avoid clashing with `Any.equals`), `clear`.
 
 **Expression cap (`MAX_TOKENS = 30`):** a key that would *add* a token (a new number or a new operator) is ignored when the expression already has 30 tokens. Keys that change an existing token still work: digits and `.` on the current number, replacing an operator, `±` on an existing number, and `⌫`.
 
@@ -216,7 +216,7 @@ Each transition is a pure function on the sealed type: `appendDigit`, `appendDec
 - `±` never leaves a bare `"-"` token. An empty entry starts at `"-0"`, so the display is always a valid number.
 - Pressing `±` repeatedly alternates the sign, for example `5 → -5 → 5`, and `-0 → 0 → -0` on an empty entry.
 - Negating a result changes only its sign text, so the expression line is unchanged.
-- Results carry forward as displayed (15 digits, not full precision). What you see is what gets computed (`1 ÷ 3 × 3 = 0.999999999999999`).
+- Results carry forward as displayed (15 digits, not full precision). What you see is what gets computed: `1 ÷ 3 =` shows `0.333333333333333`, and `× 3 =` on that displayed value gives `0.999999999999999`. By contrast, the single expression `1 ÷ 3 × 3 =` is computed at full precision and gives `1`.
 
 ---
 
@@ -242,7 +242,7 @@ sealed interface CalculatorAction {
 ```
 - `CalculatorInput.toUiState()` is a pure mapper in `CalculatorUiState.kt`. It uses Unicode operator symbols for the expression text.
 - The active-operator highlight is **dropped** for v1. The design doesn't include it, so it isn't part of the state.
-- There is no `ConsumeError` action. The error stays on the display until the next digit, `.`, `±`, `⌫` or `C`, so it isn't a one-time event.
+- There is no `ConsumeError` action. The error stays on the display until the next digit, `.`, `⌫` or `C`, so it isn't a one-time event. `±` and operators are ignored while an error is shown (§3.4).
 
 ### 4.2 ViewModel (`CalculatorViewModel.kt`)
 ```kotlin
