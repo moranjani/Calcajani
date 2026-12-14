@@ -242,7 +242,7 @@ sealed interface CalculatorAction {
 ```
 - `CalculatorInput.toUiState()` is a pure mapper in `CalculatorUiState.kt`. It uses Unicode operator symbols for the expression text.
 - The active-operator highlight is **dropped** for v1. The design doesn't include it, so it isn't part of the state.
-- There is no `ConsumeError` action. The error stays on the display until the next digit, `.`, `±`, `⌫` or `C`, so it isn't a one-time event.
+- There is no `ConsumeError` action. The error stays on the display until the next digit, `.`, `⌫` or `C`, so it isn't a one-time event. `±` and operators are ignored while an error is shown (§3.4).
 
 ### 4.2 ViewModel (`CalculatorViewModel.kt`)
 ```kotlin
