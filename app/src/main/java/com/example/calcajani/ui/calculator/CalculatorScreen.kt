@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.calcajani.domain.CalculatorError
 import com.example.calcajani.ui.theme.CalcajaniTheme
@@ -34,7 +37,10 @@ fun CalculatorContent(
                 error = uiState.error,
             )
             // Display is natural height; the keypad takes the rest and scrolls if keys don't fit.
-            PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f))
+            // The keypad is always LTR: the key order is fixed and must not mirror under RTL.
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f))
+            }
         }
     }
 }
