@@ -9,14 +9,29 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.calcajani.domain.CalculatorError
 import com.example.calcajani.ui.theme.CalcajaniTheme
+
+@Composable
+fun CalculatorScreen(
+    viewModel: CalculatorViewModel = viewModel { CalculatorViewModel() },
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    CalculatorContent(
+        uiState = uiState,
+        onAction = viewModel::onAction,
+    )
+}
 
 @Composable
 fun CalculatorContent(
