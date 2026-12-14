@@ -31,8 +31,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -51,8 +54,10 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -417,7 +422,9 @@ private fun EndPinnedText(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = TextUnit.Unspecified,
 ) {
-    val scrollState = rememberScrollState()
+    // Only the scroll state is keyed on the text, so a new text starts at offset 0 (the end in
+    // reverse-scrolling mode) while the Text node, and its live region, stays stable.
+    val scrollState = key(text) { rememberScrollState() }
     Text(
         text = text,
         style = style,
@@ -438,30 +445,35 @@ fun CalculatorDisplay(
     modifier: Modifier = Modifier,
 ) {
     val valueText = error?.let { stringResource(it.messageRes()) } ?: displayValue
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.Bottom,
-    ) {
-        EndPinnedText(
-            text = expression,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag("display_expression"),
-        )
-        EndPinnedText(
-            text = valueText,
-            style = MaterialTheme.typography.displayLarge,
-            fontSize = displayTextSizeFor(valueText.length),
-            color = if (error != null) {
-                MaterialTheme.colorScheme.error
-            } else {
-                MaterialTheme.colorScheme.onSurface
-            },
-            modifier = Modifier
-                .testTag("display_value")
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
+    // Layout is forced LTR so the end-pinned scroll shows the newest characters in any locale.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(
+            modifier = modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.End,
+        ) {
+            EndPinnedText(
+                text = expression,
+                style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag("display_expression"),
+            )
+            EndPinnedText(
+                text = valueText,
+                // Numbers read left to right in every locale; errors keep their natural direction.
+                style = MaterialTheme.typography.displayLarge.let {
+                    if (error == null) it.copy(textDirection = TextDirection.Ltr) else it
+                },
+                fontSize = displayTextSizeFor(valueText.length),
+                color = if (error != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier
+                    .testTag("display_value")
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
 }
 

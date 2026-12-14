@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -33,9 +32,9 @@ fun CalculatorContent(
                 expression = uiState.expression,
                 displayValue = uiState.displayValue,
                 error = uiState.error,
-                modifier = Modifier.weight(0.3f),
             )
-            PlasticKeypad(onAction = onAction, modifier = Modifier.weight(0.7f))
+            // Display is natural height; the keypad takes the rest and scrolls if keys don't fit.
+            PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f))
         }
     }
 }
