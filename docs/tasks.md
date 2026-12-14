@@ -73,7 +73,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `CalculatorKeyTest` (JVM): 19 keys. Each digit maps to `Digit(c)`. Each operator maps to the right `MathOperator`. `±`, `C`, `⌫`, `=` and `.` map correctly. Test tags are unique. The grid is 4 columns, and `0` spans 2.
     - `@Preview` for `PlasticKeypad` in light and dark, to check that labels are readable and no grey outline appears.
 
-- [ ] **T6 – Display and stateless content**
+- [x] **T6 – Display and stateless content**
   - Branch: `feat/calculator-content`
   - Creates: `CalculatorDisplay` in `ui/calculator/CalculatorComponents.kt`, `CalculatorContent` in `ui/calculator/CalculatorScreen.kt`
   - Touches: `app/src/main/res/values/strings.xml` (error messages)

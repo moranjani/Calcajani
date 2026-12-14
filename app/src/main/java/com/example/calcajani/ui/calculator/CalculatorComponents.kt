@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -42,16 +43,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.calcajani.R
+import com.example.calcajani.domain.CalculatorError
 import com.example.calcajani.domain.MathOperator
 import com.example.calcajani.ui.theme.CalcColors
 import com.example.calcajani.ui.theme.CalcajaniTheme
@@ -381,6 +387,81 @@ fun PlasticKeypad(
                 }
             }
         }
+    }
+}
+
+// endregion
+
+// region Display
+
+/** Value-line font size by character count: <= 9 chars 56 sp, <= 13 chars 40 sp, else 28 sp. */
+fun displayTextSizeFor(charCount: Int): TextUnit = when {
+    charCount <= 9 -> 56.sp
+    charCount <= 13 -> 40.sp
+    else -> 28.sp
+}
+
+@StringRes
+private fun CalculatorError.messageRes(): Int = when (this) {
+    CalculatorError.DivisionByZero -> R.string.error_division_by_zero
+    CalculatorError.Overflow -> R.string.error_overflow
+    CalculatorError.InvalidExpression -> R.string.error_invalid
+}
+
+/** Single-line text that scrolls horizontally, reversed so its end stays visible on overflow. */
+@Composable
+private fun EndPinnedText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = TextUnit.Unspecified,
+) {
+    val scrollState = rememberScrollState()
+    Text(
+        text = text,
+        style = style,
+        fontSize = fontSize,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.horizontalScroll(scrollState, reverseScrolling = true),
+    )
+}
+
+/** Expression line above a large value line; the value line shows [error] instead when set. */
+@Composable
+fun CalculatorDisplay(
+    expression: String,
+    displayValue: String,
+    error: CalculatorError?,
+    modifier: Modifier = Modifier,
+) {
+    val valueText = error?.let { stringResource(it.messageRes()) } ?: displayValue
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        EndPinnedText(
+            text = expression,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.testTag("display_expression"),
+        )
+        EndPinnedText(
+            text = valueText,
+            style = MaterialTheme.typography.displayLarge,
+            fontSize = displayTextSizeFor(valueText.length),
+            color = if (error != null) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            modifier = Modifier
+                .testTag("display_value")
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
     }
 }
 
