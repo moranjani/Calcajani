@@ -6,7 +6,7 @@ enum class MathOperator(val symbol: String) {
     Add("+"),
     Subtract("−"),
     Multiply("×"),
-    Divide("÷")
+    Divide("÷"),
 }
 
 sealed interface CalculatorError {
@@ -22,7 +22,7 @@ sealed interface CalculationResult {
 
 sealed interface ExpressionToken {
     /** Raw text such as "0.", "12.50", "-0", "-5" (ASCII '-'). */
-    data class Number(val text: String) : ExpressionToken
+    data class Operand(val text: String) : ExpressionToken
     data class Operator(val operator: MathOperator) : ExpressionToken
 }
 

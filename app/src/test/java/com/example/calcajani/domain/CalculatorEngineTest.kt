@@ -2,7 +2,7 @@ package com.example.calcajani.domain
 
 import com.example.calcajani.domain.CalculationResult.Failure
 import com.example.calcajani.domain.CalculationResult.Success
-import com.example.calcajani.domain.ExpressionToken.Number
+import com.example.calcajani.domain.ExpressionToken.Operand
 import com.example.calcajani.domain.ExpressionToken.Operator
 import java.math.BigDecimal
 import java.math.MathContext
@@ -15,7 +15,7 @@ class CalculatorEngineTest {
 
     private val engine = CalculatorEngine()
 
-    private fun n(text: String) = Number(text)
+    private fun n(text: String) = Operand(text)
     private fun op(o: MathOperator) = Operator(o)
 
     private fun binary(a: String, o: MathOperator, b: String) =

@@ -1,6 +1,6 @@
 package com.example.calcajani.domain
 
-import com.example.calcajani.domain.ExpressionToken.Number as NumberToken
+import com.example.calcajani.domain.ExpressionToken.Operand
 import com.example.calcajani.domain.ExpressionToken.Operator
 
 private val DEFAULT_ENGINE = CalculatorEngine()
@@ -29,15 +29,15 @@ sealed interface CalculatorInput {
             is Editing -> {
                 val last = tokens.lastOrNull()
                 when {
-                    last is NumberToken && (last.text == "0" || last.text == "-0") ->
-                        copy(tokens = tokens.replaceLast(NumberToken(last.text.dropLast(1) + digit)))
-                    last is NumberToken ->
+                    last is Operand && (last.text == "0" || last.text == "-0") ->
+                        copy(tokens = tokens.replaceLast(Operand(last.text.dropLast(1) + digit)))
+                    last is Operand ->
                         if (last.text.count { it in '0'..'9' } >= CalculatorLimits.MAX_DIGITS) this
-                        else copy(tokens = tokens.replaceLast(NumberToken(last.text + digit)))
-                    else -> addToken(NumberToken(digit.toString()))
+                        else copy(tokens = tokens.replaceLast(Operand(last.text + digit)))
+                    else -> addToken(Operand(digit.toString()))
                 }
             }
-            is Evaluated, is Failed -> Editing(listOf(NumberToken(digit.toString())))
+            is Evaluated, is Failed -> Editing(listOf(Operand(digit.toString())))
         }
     }
 
@@ -45,31 +45,31 @@ sealed interface CalculatorInput {
         is Editing -> {
             val last = tokens.lastOrNull()
             when {
-                last is NumberToken ->
-                    if ('.' in last.text) this else copy(tokens = tokens.replaceLast(NumberToken(last.text + ".")))
-                else -> addToken(NumberToken("0."))
+                last is Operand ->
+                    if ('.' in last.text) this else copy(tokens = tokens.replaceLast(Operand(last.text + ".")))
+                else -> addToken(Operand("0."))
             }
         }
-        is Evaluated, is Failed -> Editing(listOf(NumberToken("0.")))
+        is Evaluated, is Failed -> Editing(listOf(Operand("0.")))
     }
 
     fun appendOperator(operator: MathOperator): CalculatorInput = when (this) {
         is Editing -> when (val last = tokens.lastOrNull()) {
-            null -> Editing(listOf(NumberToken("0"), Operator(operator)))
+            null -> Editing(listOf(Operand("0"), Operator(operator)))
             is Operator -> copy(tokens = tokens.replaceLast(Operator(operator)))
-            is NumberToken ->
+            is Operand ->
                 if (tokens.size >= CalculatorLimits.MAX_TOKENS) this
-                else Editing(tokens.replaceLast(NumberToken(last.text.removeSuffix("."))) + Operator(operator))
+                else Editing(tokens.replaceLast(Operand(last.text.removeSuffix("."))) + Operator(operator))
         }
-        is Evaluated -> Editing(listOf(NumberToken(result), Operator(operator)))
+        is Evaluated -> Editing(listOf(Operand(result), Operator(operator)))
         is Failed -> this
     }
 
     fun negate(): CalculatorInput = when (this) {
         is Editing -> {
             val last = tokens.lastOrNull()
-            if (last is NumberToken) copy(tokens = tokens.replaceLast(NumberToken(last.text.toggleSign())))
-            else addToken(NumberToken("-0"))
+            if (last is Operand) copy(tokens = tokens.replaceLast(Operand(last.text.toggleSign())))
+            else addToken(Operand("-0"))
         }
         is Evaluated -> if (result == "0") this else copy(result = result.toggleSign())
         is Failed -> this
@@ -79,11 +79,11 @@ sealed interface CalculatorInput {
         is Editing -> when (val last = tokens.lastOrNull()) {
             null -> this
             is Operator -> copy(tokens = tokens.dropLast(1))
-            is NumberToken -> {
+            is Operand -> {
                 val text = last.text.dropLast(1)
                 copy(
                     tokens = if (text.isEmpty() || text == "-") tokens.dropLast(1)
-                    else tokens.replaceLast(NumberToken(text)),
+                    else tokens.replaceLast(Operand(text)),
                 )
             }
         }
@@ -106,8 +106,8 @@ sealed interface CalculatorInput {
 /** Drops a trailing operator, then a trailing "." from the last number. */
 private fun CalculatorInput.Editing.tokensForEvaluation(): List<ExpressionToken> {
     val trimmed = if (tokens.last() is Operator) tokens.dropLast(1) else tokens
-    val last = trimmed.lastOrNull() as? NumberToken ?: return trimmed
-    return trimmed.replaceLast(NumberToken(last.text.removeSuffix(".")))
+    val last = trimmed.lastOrNull() as? Operand ?: return trimmed
+    return trimmed.replaceLast(Operand(last.text.removeSuffix(".")))
 }
 
 private fun CalculatorInput.Editing.addToken(token: ExpressionToken): CalculatorInput =

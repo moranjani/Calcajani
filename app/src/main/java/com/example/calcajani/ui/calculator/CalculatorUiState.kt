@@ -25,7 +25,7 @@ sealed interface CalculatorAction {
 fun CalculatorInput.toUiState(): CalculatorUiState = when (this) {
     is CalculatorInput.Editing -> CalculatorUiState(
         expression = tokens.toText(),
-        displayValue = tokens.lastNumberText(),
+        displayValue = tokens.lastOperandText(),
     )
     is CalculatorInput.Evaluated -> CalculatorUiState(
         expression = "${expression.toText()} =",
@@ -33,17 +33,17 @@ fun CalculatorInput.toUiState(): CalculatorUiState = when (this) {
     )
     is CalculatorInput.Failed -> CalculatorUiState(
         expression = "${expression.toText()} =",
-        displayValue = expression.lastNumberText(),
+        displayValue = expression.lastOperandText(),
         error = error,
     )
 }
 
 private fun List<ExpressionToken>.toText(): String = joinToString(" ") { token ->
     when (token) {
-        is ExpressionToken.Number -> token.text
+        is ExpressionToken.Operand -> token.text
         is ExpressionToken.Operator -> token.operator.symbol
     }
 }
 
-private fun List<ExpressionToken>.lastNumberText(): String =
-    filterIsInstance<ExpressionToken.Number>().lastOrNull()?.text ?: "0"
+private fun List<ExpressionToken>.lastOperandText(): String =
+    filterIsInstance<ExpressionToken.Operand>().lastOrNull()?.text ?: "0"

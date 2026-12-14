@@ -2,7 +2,7 @@ package com.example.calcajani.ui.calculator
 
 import com.example.calcajani.domain.CalculatorError
 import com.example.calcajani.domain.CalculatorInput
-import com.example.calcajani.domain.ExpressionToken.Number as NumberToken
+import com.example.calcajani.domain.ExpressionToken.Operand
 import com.example.calcajani.domain.ExpressionToken.Operator
 import com.example.calcajani.domain.MathOperator
 import org.junit.Assert.assertEquals
@@ -15,11 +15,11 @@ class CalculatorUiStateMapperTest {
     fun `editing maps all four operators to their unicode symbols`() {
         val input = CalculatorInput.Editing(
             listOf(
-                NumberToken("1"), Operator(MathOperator.Add),
-                NumberToken("2"), Operator(MathOperator.Subtract),
-                NumberToken("3"), Operator(MathOperator.Multiply),
-                NumberToken("4"), Operator(MathOperator.Divide),
-                NumberToken("5"),
+                Operand("1"), Operator(MathOperator.Add),
+                Operand("2"), Operator(MathOperator.Subtract),
+                Operand("3"), Operator(MathOperator.Multiply),
+                Operand("4"), Operator(MathOperator.Divide),
+                Operand("5"),
             ),
         )
 
@@ -31,16 +31,16 @@ class CalculatorUiStateMapperTest {
     @Test
     fun `editing keeps negative numbers with ascii minus`() {
         val input = CalculatorInput.Editing(
-            listOf(NumberToken("-5"), Operator(MathOperator.Add), NumberToken("3")),
+            listOf(Operand("-5"), Operator(MathOperator.Add), Operand("3")),
         )
 
         assertEquals("-5 + 3", input.toUiState().expression)
     }
 
     @Test
-    fun `editing uses the last number token as display value`() {
+    fun `editing uses the last operand token as display value`() {
         val input = CalculatorInput.Editing(
-            listOf(NumberToken("12"), Operator(MathOperator.Add), NumberToken("3.")),
+            listOf(Operand("12"), Operator(MathOperator.Add), Operand("3.")),
         )
 
         assertEquals("3.", input.toUiState().displayValue)
@@ -48,7 +48,7 @@ class CalculatorUiStateMapperTest {
 
     @Test
     fun `editing with trailing operator shows the last number as display value`() {
-        val input = CalculatorInput.Editing(listOf(NumberToken("7"), Operator(MathOperator.Add)))
+        val input = CalculatorInput.Editing(listOf(Operand("7"), Operator(MathOperator.Add)))
 
         assertEquals("7", input.toUiState().displayValue)
     }
@@ -69,7 +69,7 @@ class CalculatorUiStateMapperTest {
 
     @Test
     fun `editing has null error`() {
-        val input = CalculatorInput.Editing(listOf(NumberToken("1")))
+        val input = CalculatorInput.Editing(listOf(Operand("1")))
 
         assertNull(input.toUiState().error)
     }
@@ -77,7 +77,7 @@ class CalculatorUiStateMapperTest {
     @Test
     fun `evaluated appends equals suffix and shows result as display value`() {
         val input = CalculatorInput.Evaluated(
-            expression = listOf(NumberToken("2"), Operator(MathOperator.Multiply), NumberToken("3")),
+            expression = listOf(Operand("2"), Operator(MathOperator.Multiply), Operand("3")),
             result = "6",
         )
 
@@ -90,7 +90,7 @@ class CalculatorUiStateMapperTest {
     @Test
     fun `evaluated has null error`() {
         val input = CalculatorInput.Evaluated(
-            listOf(NumberToken("1"), Operator(MathOperator.Add), NumberToken("1")),
+            listOf(Operand("1"), Operator(MathOperator.Add), Operand("1")),
             "2",
         )
 
@@ -100,7 +100,7 @@ class CalculatorUiStateMapperTest {
     @Test
     fun `failed appends equals suffix and passes the error through`() {
         val input = CalculatorInput.Failed(
-            expression = listOf(NumberToken("5"), Operator(MathOperator.Divide), NumberToken("0")),
+            expression = listOf(Operand("5"), Operator(MathOperator.Divide), Operand("0")),
             error = CalculatorError.DivisionByZero,
         )
 
@@ -113,7 +113,7 @@ class CalculatorUiStateMapperTest {
     @Test
     fun `failed uses the last number of the expression as display value`() {
         val input = CalculatorInput.Failed(
-            expression = listOf(NumberToken("5"), Operator(MathOperator.Divide), NumberToken("0")),
+            expression = listOf(Operand("5"), Operator(MathOperator.Divide), Operand("0")),
             error = CalculatorError.DivisionByZero,
         )
 
@@ -124,9 +124,9 @@ class CalculatorUiStateMapperTest {
     fun `failed shows a nonzero final operand rather than the zero fallback`() {
         val input = CalculatorInput.Failed(
             expression = listOf(
-                NumberToken("999999999999999"),
+                Operand("999999999999999"),
                 Operator(MathOperator.Multiply),
-                NumberToken("2"),
+                Operand("2"),
             ),
             error = CalculatorError.Overflow,
         )
@@ -139,7 +139,7 @@ class CalculatorUiStateMapperTest {
     }
 
     @Test
-    fun `failed with no number token falls back to display 0`() {
+    fun `failed with no operand token falls back to display 0`() {
         val input = CalculatorInput.Failed(emptyList(), CalculatorError.InvalidExpression)
 
         val state = input.toUiState()
@@ -150,7 +150,7 @@ class CalculatorUiStateMapperTest {
 
     @Test
     fun `failed passes every error type through unchanged`() {
-        val expression = listOf(NumberToken("1"), Operator(MathOperator.Add), NumberToken("1"))
+        val expression = listOf(Operand("1"), Operator(MathOperator.Add), Operand("1"))
 
         val errors = listOf(
             CalculatorError.DivisionByZero,

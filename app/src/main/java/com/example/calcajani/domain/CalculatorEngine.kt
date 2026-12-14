@@ -22,11 +22,11 @@ class CalculatorEngine(private val mathContext: MathContext = MathContext.DECIMA
         val numbers = mutableListOf<BigDecimal>()
         val operators = mutableListOf<MathOperator>()
         tokens.forEachIndexed { index, token ->
-            val isNumberSlot = index % 2 == 0
+            val isOperandSlot = index % 2 == 0
             when {
-                isNumberSlot && token is ExpressionToken.Number ->
+                isOperandSlot && token is ExpressionToken.Operand ->
                     numbers += parse(token.text) ?: return failure(CalculatorError.InvalidExpression)
-                !isNumberSlot && token is ExpressionToken.Operator -> operators += token.operator
+                !isOperandSlot && token is ExpressionToken.Operator -> operators += token.operator
                 else -> return failure(CalculatorError.InvalidExpression)
             }
         }
