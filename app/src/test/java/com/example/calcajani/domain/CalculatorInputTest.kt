@@ -1,6 +1,6 @@
 package com.example.calcajani.domain
 
-import com.example.calcajani.domain.ExpressionToken.Number
+import com.example.calcajani.domain.ExpressionToken.Number as NumberToken
 import com.example.calcajani.domain.ExpressionToken.Operator
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -19,35 +19,35 @@ class CalculatorInputTest {
 
     /** Alternating "1 + 1 + ..." with [count] tokens (ends in an operator when count is even). */
     private fun alternating(count: Int): List<ExpressionToken> =
-        List(count) { if (it % 2 == 0) Number("1") else add }
+        List(count) { if (it % 2 == 0) NumberToken("1") else add }
 
     private fun evaluated(result: String) =
-        CalculatorInput.Evaluated(listOf(Number("1"), add, Number("1")), result)
+        CalculatorInput.Evaluated(listOf(NumberToken("1"), add, NumberToken("1")), result)
 
     private fun failed() =
-        CalculatorInput.Failed(listOf(Number("1"), Operator(MathOperator.Divide), Number("0")), CalculatorError.DivisionByZero)
+        CalculatorInput.Failed(listOf(NumberToken("1"), Operator(MathOperator.Divide), NumberToken("0")), CalculatorError.DivisionByZero)
 
     // region Leading zeros
 
     @Test
     fun `zero then zero stays a single 0`() =
-        assertEquals(editing(Number("0")), empty().type("00"))
+        assertEquals(editing(NumberToken("0")), empty().type("00"))
 
     @Test
     fun `zero then five becomes 5`() =
-        assertEquals(editing(Number("5")), empty().type("05"))
+        assertEquals(editing(NumberToken("5")), empty().type("05"))
 
     @Test
     fun `existing token 0 then five becomes 5`() =
-        assertEquals(editing(Number("5")), editing(Number("0")).appendDigit('5'))
+        assertEquals(editing(NumberToken("5")), editing(NumberToken("0")).appendDigit('5'))
 
     @Test
     fun `negative zero then five becomes -5`() =
-        assertEquals(editing(Number("-5")), editing(Number("-0")).appendDigit('5'))
+        assertEquals(editing(NumberToken("-5")), editing(NumberToken("-0")).appendDigit('5'))
 
     @Test
     fun `non digit character is ignored`() =
-        assertEquals(editing(Number("1")), empty().type("1").appendDigit('x'))
+        assertEquals(editing(NumberToken("1")), empty().type("1").appendDigit('x'))
 
     // endregion
 
@@ -55,15 +55,15 @@ class CalculatorInputTest {
 
     @Test
     fun `decimal on empty gives 0 point`() =
-        assertEquals(editing(Number("0.")), empty().appendDecimal())
+        assertEquals(editing(NumberToken("0.")), empty().appendDecimal())
 
     @Test
     fun `second decimal in same number is ignored`() =
-        assertEquals(editing(Number("1.2")), empty().type("1.2."))
+        assertEquals(editing(NumberToken("1.2")), empty().type("1.2."))
 
     @Test
     fun `decimal after operator starts 0 point number`() =
-        assertEquals(editing(Number("5"), add, Number("0.")), empty().type("5").appendOperator(MathOperator.Add).appendDecimal())
+        assertEquals(editing(NumberToken("5"), add, NumberToken("0.")), empty().type("5").appendOperator(MathOperator.Add).appendDecimal())
 
     // endregion
 
@@ -72,16 +72,20 @@ class CalculatorInputTest {
     @Test
     fun `operator replaces pending operator`() {
         val result = empty().type("5").appendOperator(MathOperator.Add).appendOperator(MathOperator.Subtract)
-        assertEquals(editing(Number("5"), sub), result)
+        assertEquals(editing(NumberToken("5"), sub), result)
     }
 
     @Test
     fun `operator on empty yields 0 and operator`() =
-        assertEquals(editing(Number("0"), add), empty().appendOperator(MathOperator.Add))
+        assertEquals(editing(NumberToken("0"), add), empty().appendOperator(MathOperator.Add))
 
     @Test
     fun `trailing decimal is stripped when operator is added`() =
-        assertEquals(editing(Number("5"), add), empty().type("5.").appendOperator(MathOperator.Add))
+        assertEquals(editing(NumberToken("5"), add), empty().type("5.").appendOperator(MathOperator.Add))
+
+    @Test
+    fun `trailing decimal is stripped from negative number when operator is added`() =
+        assertEquals(editing(NumberToken("-0"), add), editing(NumberToken("-0.")).appendOperator(MathOperator.Add))
 
     // endregion
 
@@ -90,21 +94,25 @@ class CalculatorInputTest {
     @Test
     fun `sixteenth digit is ignored`() {
         val fifteen = "123456789012345"
-        assertEquals(editing(Number(fifteen)), empty().type(fifteen + "6"))
+        assertEquals(editing(NumberToken(fifteen)), empty().type(fifteen + "6"))
     }
 
     @Test
     fun `fifteen digits are accepted`() {
         val fifteen = "123456789012345"
-        assertEquals(editing(Number(fifteen)), empty().type(fifteen))
+        assertEquals(editing(NumberToken(fifteen)), empty().type(fifteen))
     }
 
     @Test
     fun `decimal point and sign do not count toward digit limit`() {
         val input = empty().type("1234567890123.4").negate()
-        assertEquals(editing(Number("-1234567890123.4")), input)
-        assertEquals(editing(Number("-1234567890123.45")), input.appendDigit('5'))
+        assertEquals(editing(NumberToken("-1234567890123.4")), input)
+        assertEquals(editing(NumberToken("-1234567890123.45")), input.appendDigit('5'))
     }
+
+    @Test
+    fun `multi-digit negative number accepts more digits`() =
+        assertEquals(editing(NumberToken("-123")), editing(NumberToken("-12")).appendDigit('3'))
 
     // endregion
 
@@ -113,22 +121,22 @@ class CalculatorInputTest {
     @Test
     fun `negate toggles 5 to -5 and back`() {
         val negated = empty().type("5").negate()
-        assertEquals(editing(Number("-5")), negated)
-        assertEquals(editing(Number("5")), negated.negate())
+        assertEquals(editing(NumberToken("-5")), negated)
+        assertEquals(editing(NumberToken("5")), negated.negate())
     }
 
     @Test
     fun `negate on empty yields -0 then 0 then -0`() {
         val first = empty().negate()
-        assertEquals(editing(Number("-0")), first)
+        assertEquals(editing(NumberToken("-0")), first)
         val second = first.negate()
-        assertEquals(editing(Number("0")), second)
-        assertEquals(editing(Number("-0")), second.negate())
+        assertEquals(editing(NumberToken("0")), second)
+        assertEquals(editing(NumberToken("-0")), second.negate())
     }
 
     @Test
     fun `negate on operator adds -0`() =
-        assertEquals(editing(Number("5"), add, Number("-0")), empty().type("5").appendOperator(MathOperator.Add).negate())
+        assertEquals(editing(NumberToken("5"), add, NumberToken("-0")), empty().type("5").appendOperator(MathOperator.Add).negate())
 
     @Test
     fun `negate on evaluated flips the result`() =
@@ -137,6 +145,10 @@ class CalculatorInputTest {
     @Test
     fun `negate on evaluated negative result flips back`() =
         assertEquals(evaluated("2"), evaluated("-2").negate())
+
+    @Test
+    fun `negate on evaluated then operator continues from negated result`() =
+        assertEquals(editing(NumberToken("-2"), add), evaluated("2").negate().appendOperator(MathOperator.Add))
 
     @Test
     fun `negate on evaluated zero is unchanged`() =
@@ -152,7 +164,7 @@ class CalculatorInputTest {
 
     @Test
     fun `delete removes last digit`() =
-        assertEquals(editing(Number("12")), empty().type("123").delete())
+        assertEquals(editing(NumberToken("12")), empty().type("123").delete())
 
     @Test
     fun `delete of single digit removes the token`() =
@@ -160,11 +172,11 @@ class CalculatorInputTest {
 
     @Test
     fun `delete on operator removes the operator`() =
-        assertEquals(editing(Number("5")), empty().type("5").appendOperator(MathOperator.Add).delete())
+        assertEquals(editing(NumberToken("5")), empty().type("5").appendOperator(MathOperator.Add).delete())
 
     @Test
     fun `delete on -5 removes the whole token`() =
-        assertEquals(empty(), editing(Number("-5")).delete())
+        assertEquals(empty(), editing(NumberToken("-5")).delete())
 
     @Test
     fun `delete on -0 removes the whole token`() =
@@ -172,7 +184,15 @@ class CalculatorInputTest {
 
     @Test
     fun `delete on 0 point leaves 0`() =
-        assertEquals(editing(Number("0")), empty().appendDecimal().delete())
+        assertEquals(editing(NumberToken("0")), empty().appendDecimal().delete())
+
+    @Test
+    fun `delete on negative number removes last digit`() =
+        assertEquals(editing(NumberToken("-1")), editing(NumberToken("-12")).delete())
+
+    @Test
+    fun `delete on negative 0 point leaves -0`() =
+        assertEquals(editing(NumberToken("-0")), editing(NumberToken("-0.")).delete())
 
     @Test
     fun `delete on evaluated resets to empty`() =
@@ -189,7 +209,7 @@ class CalculatorInputTest {
     @Test
     fun `evaluate with trailing operator evaluates the rest`() {
         val result = empty().type("5").appendOperator(MathOperator.Add).evaluate()
-        assertEquals(CalculatorInput.Evaluated(listOf(Number("5")), "5"), result)
+        assertEquals(CalculatorInput.Evaluated(listOf(NumberToken("5")), "5"), result)
     }
 
     @Test
@@ -206,7 +226,7 @@ class CalculatorInputTest {
     fun `evaluate computes simple sum`() {
         val result = empty().type("2").appendOperator(MathOperator.Add).type("3").evaluate()
         assertEquals(
-            CalculatorInput.Evaluated(listOf(Number("2"), add, Number("3")), "5"),
+            CalculatorInput.Evaluated(listOf(NumberToken("2"), add, NumberToken("3")), "5"),
             result
         )
     }
@@ -215,7 +235,7 @@ class CalculatorInputTest {
     fun `evaluate strips trailing decimal from last operand`() {
         val result = empty().type("2").appendOperator(MathOperator.Add).type("3.").evaluate()
         assertEquals(
-            CalculatorInput.Evaluated(listOf(Number("2"), add, Number("3")), "5"),
+            CalculatorInput.Evaluated(listOf(NumberToken("2"), add, NumberToken("3")), "5"),
             result
         )
     }
@@ -225,7 +245,7 @@ class CalculatorInputTest {
         val result = empty().type("5").appendOperator(MathOperator.Divide).type("0").evaluate()
         assertEquals(
             CalculatorInput.Failed(
-                listOf(Number("5"), Operator(MathOperator.Divide), Number("0")),
+                listOf(NumberToken("5"), Operator(MathOperator.Divide), NumberToken("0")),
                 CalculatorError.DivisionByZero
             ),
             result
@@ -245,7 +265,7 @@ class CalculatorInputTest {
 
     @Test
     fun `new operator is ignored at 30 tokens`() {
-        val atCap = CalculatorInput.Editing(alternating(29) + Number("1"))
+        val atCap = CalculatorInput.Editing(alternating(29) + NumberToken("1"))
         assertEquals(30, atCap.tokens.size)
         assertEquals(atCap, atCap.appendOperator(MathOperator.Add))
     }
@@ -265,9 +285,17 @@ class CalculatorInputTest {
 
     @Test
     fun `digit on current number still works at 30 tokens`() {
-        val tokens = alternating(29) + Number("1")
+        val tokens = alternating(29) + NumberToken("1")
         val result = CalculatorInput.Editing(tokens).appendDigit('2')
-        assertEquals(CalculatorInput.Editing(tokens.dropLast(1) + Number("12")), result)
+        assertEquals(CalculatorInput.Editing(tokens.dropLast(1) + NumberToken("12")), result)
+    }
+
+    @Test
+    fun `decimal on current number still works at 30 tokens`() {
+        val tokens = alternating(29) + NumberToken("1")
+        val result = CalculatorInput.Editing(tokens).appendDecimal() as CalculatorInput.Editing
+        assertEquals(30, result.tokens.size)
+        assertEquals(NumberToken("1."), result.tokens.last())
     }
 
     @Test
@@ -285,9 +313,9 @@ class CalculatorInputTest {
 
     @Test
     fun `negate toggles current number at 30 tokens`() {
-        val tokens = alternating(29) + Number("1")
+        val tokens = alternating(29) + NumberToken("1")
         val result = CalculatorInput.Editing(tokens).negate()
-        assertEquals(CalculatorInput.Editing(tokens.dropLast(1) + Number("-1")), result)
+        assertEquals(CalculatorInput.Editing(tokens.dropLast(1) + NumberToken("-1")), result)
     }
 
     // endregion
@@ -296,19 +324,19 @@ class CalculatorInputTest {
 
     @Test
     fun `evaluated then digit starts fresh number`() =
-        assertEquals(editing(Number("7")), evaluated("2").appendDigit('7'))
+        assertEquals(editing(NumberToken("7")), evaluated("2").appendDigit('7'))
 
     @Test
     fun `evaluated then decimal starts 0 point`() =
-        assertEquals(editing(Number("0.")), evaluated("2").appendDecimal())
+        assertEquals(editing(NumberToken("0.")), evaluated("2").appendDecimal())
 
     @Test
     fun `evaluated then operator continues from result`() =
-        assertEquals(editing(Number("2"), add), evaluated("2").appendOperator(MathOperator.Add))
+        assertEquals(editing(NumberToken("2"), add), evaluated("2").appendOperator(MathOperator.Add))
 
     @Test
     fun `evaluated then operator continues from negative result`() =
-        assertEquals(editing(Number("-2"), add), evaluated("-2").appendOperator(MathOperator.Add))
+        assertEquals(editing(NumberToken("-2"), add), evaluated("-2").appendOperator(MathOperator.Add))
 
     @Test
     fun `evaluated then evaluate is a no-op`() =
@@ -324,11 +352,11 @@ class CalculatorInputTest {
 
     @Test
     fun `failed then digit starts fresh number`() =
-        assertEquals(editing(Number("7")), failed().appendDigit('7'))
+        assertEquals(editing(NumberToken("7")), failed().appendDigit('7'))
 
     @Test
     fun `failed then decimal starts 0 point`() =
-        assertEquals(editing(Number("0.")), failed().appendDecimal())
+        assertEquals(editing(NumberToken("0.")), failed().appendDecimal())
 
     @Test
     fun `failed then operator is ignored`() {
