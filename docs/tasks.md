@@ -52,7 +52,7 @@ Paths are relative to `app/src/{main,test}/java/com/example/calcajani/` unless t
     - `CalculatorUiStateMapperTest`: Unicode symbols in the expression text, `" ="` suffix after evaluation, `displayValue` falls back to `"0"`, and error passthrough.
     - `CalculatorViewModelTest` (`runTest` + Turbine, no `MainDispatcherRule`): review-qa matrix B1–B6. Initial state. Leading zeros. Decimal edge cases. Operator replacement. `2 + 3 × 4 = 14`. `C` resets everything. `5 ÷ 0 =` → error, then a digit clears it and starts fresh. `2 + 3 = + 1 =` → `6`. `±` alternation and `±` on a result. The 30-token cap. Ignored inputs are asserted with `uiState.value` or `expectNoEvents()`.
 
-- [ ] **T5 – Pastel theme and 3D keys**
+- [x] **T5 – Pastel theme and 3D keys**
   - Branch: `feat/pastel-keys`
   - Creates: `ui/theme/CalcColors.kt`, `ui/calculator/CalculatorComponents.kt` (`KeyStyle`, `PlasticKeyStyles`, `PlasticKey`, `PlasticKeypad`)
   - Touches: `app/src/main/res/values/strings.xml` (key content descriptions)
