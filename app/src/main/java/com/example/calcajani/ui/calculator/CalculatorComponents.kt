@@ -314,7 +314,7 @@ fun PlasticKey(
  * Full keypad. Sizes to min(rows, max height). Keys are square when they fit, shrink toward 48 dp
  * when the height is short, and scroll only below 48 dp. In a Column, use
  * `Modifier.weight(1f, fill = false)`. Below the minimum width ([KEYPAD_COLUMNS] keys of 48 dp
- * plus gaps) it scrolls horizontally.
+ * plus gaps), or when the width is unbounded, it scrolls horizontally at that minimum width.
  *
  * The fit/scroll decision is made in whole pixels, after the gaps are rounded the way layout
  * rounds them, so every row and column is at least 48 dp on screen. Scroll containers delay press
@@ -332,14 +332,16 @@ fun PlasticKeypad(
         val minKeyPx = ceil(with(density) { MinKeySize.toPx() }).toInt()
         val gapPx = with(density) { KeyGap.roundToPx() }
         val fitKeyWidthPx = (constraints.maxWidth - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
-        val scrollsHorizontally = fitKeyWidthPx < minKeyPx
+        // An unbounded width cannot be divided into columns, so treat it as too narrow and scroll
+        // at the minimum width instead of failing.
+        val scrollsHorizontally = !constraints.hasBoundedWidth || fitKeyWidthPx < minKeyPx
         val minWidthPx = minKeyPx * KEYPAD_COLUMNS + gapPx * (KEYPAD_COLUMNS - 1)
         val keypadWidthPx = if (scrollsHorizontally) minWidthPx else constraints.maxWidth
         // One shared column width for every row, so the bottom row lines up with the rows above.
         // A key spanning N columns is N column widths plus the N-1 gaps between them.
         val columnWidthPx = (keypadWidthPx - gapPx * (KEYPAD_COLUMNS - 1)) / KEYPAD_COLUMNS
         // Square keys (row height = column width) shrink to fit a bounded height, but never go
-        // below the minimum. Integer division floors, the smallest size layout could hand out.
+        // below the minimum. Integer division floors, so the rows and gaps never exceed maxHeight.
         val fitRowPx = if (constraints.hasBoundedHeight) {
             (constraints.maxHeight - gapPx * (rowCount - 1)) / rowCount
         } else {

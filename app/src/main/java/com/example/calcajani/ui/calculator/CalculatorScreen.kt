@@ -48,8 +48,9 @@ fun CalculatorContent(
                     error = uiState.error,
                     modifier = Modifier.heightIn(max = displayMaxHeight),
                 )
-                // The keypad gets what is left: its square natural height, or less (it then
-                // scrolls). It is always LTR: the key order is fixed and must not mirror under RTL.
+                // The keypad gets what is left: its square natural height, or less. Keys shrink
+                // toward 48 dp first and scroll only below that. It is always LTR: the key order is
+                // fixed and must not mirror under RTL.
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f, fill = false))
                 }
