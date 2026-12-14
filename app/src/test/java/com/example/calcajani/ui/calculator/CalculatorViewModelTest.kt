@@ -86,6 +86,52 @@ class CalculatorViewModelTest {
         }
     }
 
+    @Test
+    fun `uiState keeps publishing during the grace period and stops after five seconds`() {
+        // Own store and no fixture collector: this test controls exactly when uiState is subscribed.
+        val ownStore = ViewModelStore()
+        val scheduler = testDispatcher.scheduler
+        val scope = CoroutineScope(testDispatcher + Job())
+        try {
+            val viewModel = ViewModelProvider(
+                ownStore,
+                viewModelFactory { initializer { CalculatorViewModel() } },
+            )[CalculatorViewModel::class.java]
+
+            val firstCollector = scope.launch { viewModel.uiState.collect {} }
+            scheduler.advanceUntilIdle()
+
+            viewModel.send(CalculatorAction.Digit('5'))
+            assertEquals("5", viewModel.state.displayValue)
+
+            // Grace period: no collector, but sharing stays alive, so the next action still publishes.
+            // runCurrent instead of advanceUntilIdle, which would jump past the stop timeout.
+            firstCollector.cancel()
+            scheduler.advanceTimeBy(1_000)
+            viewModel.onAction(CalculatorAction.Digit('7'))
+            scheduler.runCurrent()
+            assertEquals("57", viewModel.state.displayValue)
+
+            // Grace period over: sharing stopped, so the operator is not published.
+            scheduler.advanceTimeBy(5_000)
+            viewModel.onAction(add)
+            scheduler.runCurrent()
+            assertEquals("57", viewModel.state.displayValue)
+            assertEquals("57", viewModel.state.expression)
+
+            // A new subscriber restarts sharing and sees the latest state.
+            val secondCollector = scope.launch { viewModel.uiState.collect {} }
+            scheduler.advanceUntilIdle()
+            assertEquals("57 +", viewModel.state.expression)
+            assertEquals("57", viewModel.state.displayValue)
+
+            secondCollector.cancel()
+        } finally {
+            scope.cancel()
+            ownStore.clear()
+        }
+    }
+
     // endregion
 
     // region B2 digits and leading zeros
