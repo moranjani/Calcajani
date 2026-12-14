@@ -7,8 +7,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import app.cash.turbine.test
 import com.example.calcajani.domain.CalculatorError
 import com.example.calcajani.domain.MathOperator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -25,21 +29,31 @@ class CalculatorViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
 
+    /** Stands in for the lifecycle-aware screen collector; WhileSubscribed only updates with one. */
+    private val collectorScope = CoroutineScope(testDispatcher + Job())
+
     @Before
     fun setUp() = Dispatchers.setMain(testDispatcher)
 
     @After
     fun tearDown() {
+        collectorScope.cancel()
         store.clear() // cancels viewModelScope so no stateIn collector outlives the test
         Dispatchers.resetMain()
     }
 
-    /** One ViewModel per test: the store returns the same instance for repeated calls. */
+    /**
+     * One ViewModel per test: the store returns the same instance for repeated calls.
+     * An active uiState collector is started so that reads of uiState.value see updates.
+     */
     private fun createViewModel(): CalculatorViewModel =
         ViewModelProvider(
             store,
             viewModelFactory { initializer { CalculatorViewModel() } },
-        )[CalculatorViewModel::class.java]
+        )[CalculatorViewModel::class.java].also { viewModel ->
+            collectorScope.launch { viewModel.uiState.collect {} }
+            testDispatcher.scheduler.advanceUntilIdle()
+        }
 
     /** Sends the action, then lets the asynchronously published uiState catch up. */
     private fun CalculatorViewModel.send(action: CalculatorAction) {

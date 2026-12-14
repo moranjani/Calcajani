@@ -18,12 +18,13 @@ class CalculatorViewModel(
     /** Single source of truth; the UI state is derived from it, never stored separately. */
     private val input = MutableStateFlow<CalculatorInput>(CalculatorInput.Editing())
 
-    // Published asynchronously: the input flow is mapped and shared on viewModelScope, so a read of
-    // uiState.value straight after onAction may still show the previous state. Compose collects the
-    // flow and is unaffected. Eagerly keeps the cheap in-memory map hot with no collector.
+    // Shared only while subscribed: the map runs on viewModelScope while a collector exists and for 5 s
+    // after the last one leaves (rotation, brief backgrounding). Published asynchronously: even with a
+    // collector, uiState.value read straight after onAction may lag until the map runs. Without a
+    // collector it returns the last published value, or the initial value if never collected.
     val uiState: StateFlow<CalculatorUiState> = input
         .map { it.toUiState() }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, input.value.toUiState())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), input.value.toUiState())
 
     fun onAction(action: CalculatorAction) {
         input.update {
