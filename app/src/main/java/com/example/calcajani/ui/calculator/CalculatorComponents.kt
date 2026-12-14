@@ -38,6 +38,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -448,14 +449,17 @@ fun CalculatorDisplay(
     // Layout is forced LTR so the end-pinned scroll shows the newest characters in any locale.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
-            modifier = modifier.fillMaxWidth(),
+            // Defensive: keeps any overflow inside the capped display from drawing over the keypad.
+            modifier = modifier.fillMaxWidth().clipToBounds(),
             horizontalAlignment = Alignment.End,
         ) {
             EndPinnedText(
                 text = expression,
                 style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.testTag("display_expression"),
+                // The value line has priority: it is measured first, up to the cap. The expression
+                // gets what is left (and is clipped) if a height cap leaves too little.
+                modifier = Modifier.weight(1f, fill = false).testTag("display_expression"),
             )
             EndPinnedText(
                 text = valueText,

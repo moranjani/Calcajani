@@ -1,8 +1,10 @@
 package com.example.calcajani.ui.calculator
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -24,22 +26,30 @@ fun CalculatorContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
     ) { paddingValues ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            CalculatorDisplay(
-                expression = uiState.expression,
-                displayValue = uiState.displayValue,
-                error = uiState.error,
-            )
-            // Display is natural height; the keypad takes the rest and scrolls if keys don't fit.
-            // The keypad is always LTR: the key order is fixed and must not mirror under RTL.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f))
+            val displayMaxHeight = maxHeight * 0.4f
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                // The display takes its natural height, capped at 40% of the content area so a tall
+                // display (large font scale, short window) can never push the keypad to zero
+                // height. The keypad takes the rest and scrolls internally if keys don't fit.
+                CalculatorDisplay(
+                    expression = uiState.expression,
+                    displayValue = uiState.displayValue,
+                    error = uiState.error,
+                    modifier = Modifier.heightIn(max = displayMaxHeight),
+                )
+                // The keypad is always LTR: the key order is fixed and must not mirror under RTL.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    PlasticKeypad(onAction = onAction, modifier = Modifier.weight(1f))
+                }
             }
         }
     }
@@ -84,6 +94,22 @@ private fun MidDarkPreview() = ContentPreview(previewStates[1], dark = true)
 @Preview(showBackground = true, locale = "ar", name = "Calculator RTL (ar)")
 @Composable
 private fun RtlPreview() = ContentPreview(previewStates[1], dark = false)
+
+@Preview(
+    showBackground = true,
+    heightDp = 320,
+    widthDp = 640,
+    fontScale = 2f,
+    name = "Capped display (short, large font)",
+)
+@Composable
+private fun CappedDisplayPreview() = ContentPreview(
+    CalculatorUiState(
+        expression = "123456789012345 × 987654321098765 +",
+        displayValue = "12345678901234567",
+    ),
+    dark = false,
+)
 
 @Preview(showBackground = true, name = "Long number light")
 @Composable
